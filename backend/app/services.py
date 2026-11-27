@@ -63,6 +63,9 @@ class ModelService:
         self.metrics_data: dict = {}
         self.recommenders: dict = {}
         self.cluster_top_products: dict[int, list[dict]] = {}
+        self.association_rules_list: list[dict] = []
+        self.association_rules_summary: dict = {}
+        self.frequently_bought_together: dict[str, list[dict]] = {}
         self.recsys_customers: set[int] = set()            # khách có trong mô hình gợi ý cá nhân
         self._recsys_sorted: list[int] = []
         self._browse_order: np.ndarray | None = None       # thứ tự hiển thị danh sách khách (có gợi ý trước)
@@ -134,6 +137,23 @@ class ModelService:
             print(f"  - Khách có gợi ý cá nhân hóa: {len(self.recsys_customers):,}")
         else:
             print("Cảnh báo: Không tìm thấy recommenders.pkl!")
+
+        # 6b. association_rules.json & frequently_bought_together.json (FP-Growth)
+        if config.ASSOCIATION_RULES_PATH.exists():
+            with open(config.ASSOCIATION_RULES_PATH, "r", encoding="utf-8") as f:
+                rules_data = json.load(f)
+                self.association_rules_list = rules_data.get("rules", [])
+                self.association_rules_summary = rules_data.get("summary", {})
+                print(f"  - Luật kết hợp FP-Growth: {len(self.association_rules_list):,} luật")
+        else:
+            print("Cảnh báo: Không tìm thấy association_rules.json!")
+
+        if config.BOUGHT_TOGETHER_PATH.exists():
+            with open(config.BOUGHT_TOGETHER_PATH, "r", encoding="utf-8") as f:
+                self.frequently_bought_together = json.load(f)
+                print(f"  - Sản phẩm có mục mua kèm: {len(self.frequently_bought_together):,} món")
+        else:
+            print("Cảnh báo: Không tìm thấy frequently_bought_together.json!")
 
         # 7. Lịch sử mua gần nhất & top sản phẩm theo cụm (tính bằng Polars, có cache)
         if config.TRAIN_DATA_PATH.exists():
@@ -312,10 +332,108 @@ class ModelService:
             for cid, r in df.iterrows()
         ]
 
+    def _explain_recommendation(
+        self,
+        customer_id: int,
+        target_stockcode: str,
+        model_name: str,
+        cluster_name: str | None,
+        recent_purchases: list[dict]
+    ) -> tuple[str, str, str | None]:
+        """
+        Sinh câu giải thích trực quan và lý do tại sao sản phẩm được gợi ý.
+        Trả về (reason, reason_type, related_stockcode).
+        """
+        target_sc = str(target_stockcode).strip()
+
+        # 1. Cold-start hoặc Popularity
+        if not recent_purchases or model_name == "popularity":
+            return (
+                "Sản phẩm xu hướng bán chạy hàng đầu toàn hệ thống",
+                "popularity",
+                None
+            )
+
+        # 2. Kiểm tra xem có luật kết hợp FP-Growth với món nào khách đã mua không
+        for p in recent_purchases:
+            past_sc = str(p["stockcode"])
+            past_fbt = self.frequently_bought_together.get(past_sc, [])
+            for fbt_item in past_fbt:
+                if fbt_item["stockcode"] == target_sc:
+                    lift_val = fbt_item.get("lift", 1.0)
+                    return (
+                        f"Thường mua cùng với \"{p['description']}\" (Luật kết hợp, Lift {lift_val:.1f}x)",
+                        "bought_together",
+                        past_sc
+                    )
+
+        # 3. Kiểm tra độ tương đồng Item-CF giữa target_sc với các món khách đã mua
+        item_cf = self.recommenders.get("item_cf")
+        best_cf_item = None
+        max_cf_sim = 0.0
+
+        if item_cf and getattr(item_cf, "item_sim", None) is not None:
+            target_idx = item_cf.stockcode_to_idx.get(target_sc)
+            if target_idx is not None:
+                for p in recent_purchases:
+                    p_sc = str(p["stockcode"])
+                    p_idx = item_cf.stockcode_to_idx.get(p_sc)
+                    if p_idx is not None:
+                        sim = float(item_cf.item_sim[p_idx, target_idx])
+                        if sim > max_cf_sim:
+                            max_cf_sim = sim
+                            best_cf_item = p
+
+        if best_cf_item and max_cf_sim >= 0.03:
+            return (
+                f"Vì bạn đã mua \"{best_cf_item['description']}\"",
+                "item_cf",
+                str(best_cf_item["stockcode"])
+            )
+
+        # 4. Kiểm tra độ tương đồng TF-IDF Content-Based
+        content_model = self.recommenders.get("content")
+        best_cnt_item = None
+        max_cnt_sim = 0.0
+
+        if content_model and getattr(content_model, "tfidf_matrix", None) is not None:
+            t_idx = content_model.stockcode_to_idx.get(target_sc)
+            if t_idx is not None:
+                t_vec = content_model.tfidf_matrix[t_idx]
+                for p in recent_purchases:
+                    p_sc = str(p["stockcode"])
+                    p_idx = content_model.stockcode_to_idx.get(p_sc)
+                    if p_idx is not None:
+                        sim = float(t_vec @ content_model.tfidf_matrix[p_idx])
+                        if sim > max_cnt_sim:
+                            max_cnt_sim = sim
+                            best_cnt_item = p
+
+        if best_cnt_item and max_cnt_sim >= 0.08:
+            return (
+                f"Cùng phong cách với \"{best_cnt_item['description']}\" đã mua",
+                "content",
+                str(best_cnt_item["stockcode"])
+            )
+
+        # 5. Phân khúc cụm
+        if cluster_name:
+            return (
+                f"Được yêu thích nhất bởi nhóm khách {cluster_name}",
+                "cluster_popular",
+                None
+            )
+
+        return (
+            "Gợi ý cá nhân hóa dựa trên lịch sử mua sắm",
+            "personalized",
+            None
+        )
+
     def get_recommendations(
         self, customer_id: int, top_k: int = config.DEFAULT_TOP_K, model_name: str = "hybrid"
     ) -> dict:
-        """Sinh danh sách sản phẩm gợi ý cho khách hàng."""
+        """Sinh danh sách sản phẩm gợi ý cho khách hàng kèm lý do giải thích."""
         if model_name not in ALLOWED_MODELS:
             raise ValueError(f"Mô hình '{model_name}' không hợp lệ. Phải thuộc: {list(ALLOWED_MODELS)}")
 
@@ -325,6 +443,7 @@ class ModelService:
         # Cold-start: khách không có trong tập huấn luyện
         cold_start = r is None
         cluster_info = None
+        recent_purchases = []
 
         if cold_start:
             model = self.recommenders.get("popularity")
@@ -333,16 +452,29 @@ class ModelService:
             cluster_info = {"id": int(r["cluster"]), "name": str(r["cluster_name"])}
             model = self.recommenders.get(model_name) or self.recommenders.get("popularity")
             raw_recs = model.recommend(int(customer_id), k=top_k, exclude_seen=config.EXCLUDE_SEEN) if model else []
+            recent_purchases = self._recent_purchases(customer_id)
+
+        cluster_name = cluster_info["name"] if cluster_info else None
 
         items = []
         for sc, score in raw_recs:
             sc_str = str(sc)
             info = self.products_dict.get(sc_str, {})
+            reason, r_type, related_sc = self._explain_recommendation(
+                customer_id=customer_id,
+                target_stockcode=sc_str,
+                model_name=model_name,
+                cluster_name=cluster_name,
+                recent_purchases=recent_purchases
+            )
             items.append({
                 "stockcode": sc_str,
                 "description": info.get("description", "unknown product"),
                 "score": round(float(score), 4),
                 "image": info.get("image_path") or PLACEHOLDER,
+                "reason": reason,
+                "reason_type": r_type,
+                "related_stockcode": related_sc
             })
 
         return {
@@ -351,6 +483,253 @@ class ModelService:
             "model": model_name,
             "cold_start": cold_start,
             "items": items,
+        }
+
+    def get_association_rules(
+        self,
+        search: str = "",
+        min_confidence: float = 0.0,
+        min_lift: float = 0.0,
+        sort_by: str = "lift",
+        limit: int = 50,
+        offset: int = 0
+    ) -> dict:
+        """Lọc và phân trang các luật kết hợp đã khai phá bằng FP-Growth."""
+        rules = self.association_rules_list
+        search_lower = search.strip().lower()
+
+        filtered = []
+        for r in rules:
+            if r["confidence"] < min_confidence or r["lift"] < min_lift:
+                continue
+            if search_lower:
+                match_ant = search_lower in r["antecedent_description"].lower() or search_lower in r["antecedent_stockcode"]
+                match_con = search_lower in r["consequent_description"].lower() or search_lower in r["consequent_stockcode"]
+                if not (match_ant or match_con):
+                    continue
+            filtered.append(r)
+
+        # Sắp xếp
+        if sort_by == "confidence":
+            filtered.sort(key=lambda x: x["confidence"], reverse=True)
+        elif sort_by == "support":
+            filtered.sort(key=lambda x: x["support"], reverse=True)
+        else:  # lift
+            filtered.sort(key=lambda x: x["lift"], reverse=True)
+
+        total = len(filtered)
+        paged = filtered[offset:offset + limit]
+
+        return {
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "summary": self.association_rules_summary,
+            "rules": paged
+        }
+
+    def get_bought_together(self, stockcode: str, top_k: int = 10) -> dict:
+        """Lấy danh sách các sản phẩm thường được mua cùng với sản phẩm chỉ định."""
+        sc = str(stockcode).strip()
+        prod = self.get_product(sc)
+
+        fbt_items = list(self.frequently_bought_together.get(sc, []))
+
+        # Nếu không có hoặc ít luật kết hợp, bổ sung bằng Item-CF tương đồng nhất
+        if len(fbt_items) < top_k:
+            item_cf = self.recommenders.get("item_cf")
+            if item_cf and getattr(item_cf, "item_sim", None) is not None:
+                idx = item_cf.stockcode_to_idx.get(sc)
+                if idx is not None:
+                    sim_scores = item_cf.item_sim[idx]
+                    sorted_indices = np.argsort(sim_scores)[::-1]
+                    seen_codes = {item["stockcode"] for item in fbt_items}
+                    seen_codes.add(sc)
+
+                    for cand_idx in sorted_indices:
+                        cand_sc = item_cf.stockcode_list[cand_idx]
+                        if cand_sc not in seen_codes and sim_scores[cand_idx] > 0.05:
+                            info = self.products_dict.get(cand_sc, {})
+                            fbt_items.append({
+                                "stockcode": cand_sc,
+                                "description": info.get("description", cand_sc),
+                                "image": info.get("image_path") or PLACEHOLDER,
+                                "product_type": info.get("product_type_name", "Thời trang"),
+                                "confidence": round(float(sim_scores[cand_idx]), 4),
+                                "lift": round(float(sim_scores[cand_idx] * 10), 2),
+                                "support": 0.001,
+                                "reason": f"Phong cách tương đồng (Lọc cộng tác {(sim_scores[cand_idx]*100):.0f}%)"
+                            })
+                            seen_codes.add(cand_sc)
+                        if len(fbt_items) >= top_k:
+                            break
+
+        return {
+            "stockcode": sc,
+            "product": prod,
+            "items": fbt_items[:top_k]
+        }
+
+    def recommend_for_cart(
+        self, cart_items: list[str], top_k: int = 10, cluster_id: int | None = None
+    ) -> dict:
+        """
+        Gợi ý sản phẩm thời gian thực dựa trên nội dung giỏ hàng hiện tại:
+        - Kết hợp Item-CF session vector + Content TF-IDF + FP-Growth boost
+        - Loại bỏ các sản phẩm đã có trong giỏ hàng
+        - Sinh lý do giải thích rõ ràng dựa trên món cụ thể trong giỏ hàng
+        """
+        cart_clean = [str(sc).strip() for sc in cart_items if str(sc).strip()]
+        cart_set = set(cart_clean)
+
+        # Lấy thông tin chi tiết các món trong giỏ
+        cart_details = []
+        for sc in cart_clean:
+            p = self.get_product(sc)
+            if p:
+                cart_details.append(p)
+
+        top_k = max(1, min(50, top_k))
+
+        # Nếu giỏ hàng rỗng: trả về Popularity
+        if not cart_clean:
+            pop = self.popularity_global[:top_k]
+            recs = [
+                {
+                    "stockcode": item["stockcode"],
+                    "description": item["description"],
+                    "score": item["score"],
+                    "image": item["image"],
+                    "reason": "Sản phẩm được ưa chuộng hàng đầu (Giỏ hàng đang trống)",
+                    "reason_type": "empty_cart",
+                    "related_stockcode": None
+                }
+                for item in pop
+            ]
+            return {
+                "cart_count": 0,
+                "cart_items": [],
+                "recommendations": recs
+            }
+
+        item_cf = self.recommenders.get("item_cf")
+        content_model = self.recommenders.get("content")
+
+        scores_dict = {}       # sc -> float
+        best_cart_source = {}  # candidate_sc -> (source_sc, reason, reason_type)
+
+        # 1. FP-Growth Boost từ các sản phẩm trong giỏ
+        for c_sc in cart_clean:
+            fbt_rules = self.frequently_bought_together.get(c_sc, [])
+            c_desc = self.products_dict.get(c_sc, {}).get("description", c_sc)
+            for rule in fbt_rules:
+                target_sc = rule["stockcode"]
+                if target_sc not in cart_set:
+                    # Điểm cộng lớn từ Lift & Confidence
+                    boost = float(rule.get("confidence", 0.5)) + min(0.5, float(rule.get("lift", 1.0)) / 50.0)
+                    scores_dict[target_sc] = scores_dict.get(target_sc, 0.0) + boost
+                    if target_sc not in best_cart_source:
+                        best_cart_source[target_sc] = (
+                            c_sc,
+                            f"Thường mua kèm với \"{c_desc}\" (Luật kết hợp, Lift {rule.get('lift', 1.0):.1f}x)",
+                            "association_rule"
+                        )
+
+        # 2. Item-CF cosine similarity từ các sản phẩm trong giỏ
+        if item_cf and getattr(item_cf, "item_sim", None) is not None:
+            valid_indices = []
+            valid_scs = []
+            for sc in cart_clean:
+                idx = item_cf.stockcode_to_idx.get(sc)
+                if idx is not None:
+                    valid_indices.append(idx)
+                    valid_scs.append(sc)
+
+            if valid_indices:
+                cf_sim_matrix = item_cf.item_sim[valid_indices]  # len(valid_indices) x n_items
+                cf_mean_scores = cf_sim_matrix.mean(axis=0)
+
+                for item_idx, sim in enumerate(cf_mean_scores):
+                    if sim > 0:
+                        cand_sc = item_cf.stockcode_list[item_idx]
+                        if cand_sc not in cart_set:
+                            scores_dict[cand_sc] = scores_dict.get(cand_sc, 0.0) + float(sim) * 1.5
+
+                            if cand_sc not in best_cart_source:
+                                max_in_cart_idx = int(np.argmax(cf_sim_matrix[:, item_idx]))
+                                src_sc = valid_scs[max_in_cart_idx]
+                                src_desc = self.products_dict.get(src_sc, {}).get("description", src_sc)
+                                best_cart_source[cand_sc] = (
+                                    src_sc,
+                                    f"Phù hợp nhất với \"{src_desc}\" trong giỏ hàng",
+                                    "cart_item_cf"
+                                )
+
+        # 3. Content-Based TF-IDF similarity từ các sản phẩm trong giỏ
+        if content_model and getattr(content_model, "tfidf_matrix", None) is not None:
+            cnt_indices = [content_model.stockcode_to_idx[sc] for sc in cart_clean if sc in content_model.stockcode_to_idx]
+            if cnt_indices:
+                cart_cnt_vec = content_model.tfidf_matrix[cnt_indices].mean(axis=0)
+                norm = np.linalg.norm(cart_cnt_vec)
+                if norm > 0:
+                    cart_cnt_vec = cart_cnt_vec / norm
+                    cnt_scores = content_model.tfidf_matrix @ cart_cnt_vec
+                    for item_idx, sim in enumerate(cnt_scores):
+                        if sim > 0.05:
+                            cand_sc = content_model.stockcode_list[item_idx]
+                            if cand_sc not in cart_set:
+                                scores_dict[cand_sc] = scores_dict.get(cand_sc, 0.0) + float(sim) * 0.8
+                                if cand_sc not in best_cart_source:
+                                    best_cart_source[cand_sc] = (
+                                        cart_clean[0],
+                                        "Cùng phong cách thời trang với các món trong giỏ",
+                                        "cart_content"
+                                    )
+
+        # 4. Sắp xếp điểm giảm dần
+        sorted_candidates = sorted(scores_dict.items(), key=lambda x: x[1], reverse=True)
+        max_score = sorted_candidates[0][1] if sorted_candidates and sorted_candidates[0][1] > 0 else 1.0
+
+        recommendations = []
+        for cand_sc, raw_score in sorted_candidates[:top_k]:
+            info = self.products_dict.get(cand_sc, {})
+            source_sc, reason_text, r_type = best_cart_source.get(
+                cand_sc,
+                (None, "Gợi ý bổ trợ cho giỏ hàng của bạn", "cart_general")
+            )
+            recommendations.append({
+                "stockcode": cand_sc,
+                "description": info.get("description", cand_sc),
+                "score": round(float(raw_score) / max_score, 4),
+                "image": info.get("image_path") or PLACEHOLDER,
+                "reason": reason_text,
+                "reason_type": r_type,
+                "related_stockcode": source_sc
+            })
+
+        # Nếu không đủ top_k thì bổ sung từ Popularity
+        if len(recommendations) < top_k:
+            seen_recs = {r["stockcode"] for r in recommendations}.union(cart_set)
+            for pop_item in self.popularity_global:
+                p_sc = pop_item["stockcode"]
+                if p_sc not in seen_recs:
+                    recommendations.append({
+                        "stockcode": p_sc,
+                        "description": pop_item["description"],
+                        "score": round(float(pop_item["score"]), 4),
+                        "image": pop_item["image"],
+                        "reason": "Sản phẩm xu hướng bổ sung",
+                        "reason_type": "popular_fallback",
+                        "related_stockcode": None
+                    })
+                    seen_recs.add(p_sc)
+                if len(recommendations) >= top_k:
+                    break
+
+        return {
+            "cart_count": len(cart_clean),
+            "cart_items": cart_details,
+            "recommendations": recommendations[:top_k]
         }
 
     def get_product(self, stockcode: str) -> dict | None:
@@ -364,6 +743,7 @@ class ModelService:
             "description": info.get("description", "unknown product"),
             "n_purchases": int(info.get("n_purchases", 0) or 0),
             "image": info.get("image_path") or PLACEHOLDER,
+            "product_type": info.get("product_type_name", "Thời trang"),
         }
 
     def get_metrics(self) -> dict:

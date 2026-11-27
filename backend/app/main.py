@@ -28,7 +28,11 @@ from backend.app.schemas import (
     ClusterPoint,
     ProductDetail,
     RecommendResponse,
-    MetricsResponse
+    MetricsResponse,
+    AssociationRulesResponse,
+    BoughtTogetherResponse,
+    CartRecommendRequest,
+    CartRecommendResponse
 )
 from backend.app.services import ModelService, ALLOWED_MODELS
 
@@ -163,4 +167,52 @@ def get_metrics():
     """Lấy toàn bộ chỉ số đánh giá phân cụm và các mô hình gợi ý."""
     service = ModelService.get_instance()
     return service.get_metrics()
+
+
+@app.get("/association-rules", response_model=AssociationRulesResponse, tags=["Association Rules"])
+def get_association_rules(
+    search: str = Query("", description="Tìm kiếm theo mã hoặc tên sản phẩm"),
+    min_confidence: float = Query(0.0, ge=0.0, le=1.0, description="Ngưỡng độ tin cậy tối thiểu"),
+    min_lift: float = Query(0.0, ge=0.0, description="Ngưỡng Lift tối thiểu"),
+    sort_by: str = Query("lift", description="Tiêu chí sắp xếp: lift, confidence, support"),
+    limit: int = Query(50, ge=1, le=200, description="Số lượng luật trả về"),
+    offset: int = Query(0, ge=0, description="Vị trí bắt đầu (phân trang)")
+):
+    """Lấy danh sách các luật kết hợp (FP-Growth) kèm chỉ số Support, Confidence, Lift."""
+    service = ModelService.get_instance()
+    return service.get_association_rules(
+        search=search,
+        min_confidence=min_confidence,
+        min_lift=min_lift,
+        sort_by=sort_by,
+        limit=limit,
+        offset=offset
+    )
+
+
+@app.get("/products/{stockcode}/bought-together", response_model=BoughtTogetherResponse, tags=["Association Rules"])
+def get_bought_together(
+    stockcode: str = FastApiPath(..., description="Mã sản phẩm (stockcode)"),
+    top_k: int = Query(6, ge=1, le=20, description="Số lượng sản phẩm thường mua cùng tối đa")
+):
+    """Lấy danh sách các sản phẩm thường được mua cùng món này (FP-Growth + Item-CF)."""
+    service = ModelService.get_instance()
+    return service.get_bought_together(stockcode=stockcode, top_k=top_k)
+
+
+@app.post("/recommend/cart", response_model=CartRecommendResponse, tags=["Recommendation"])
+def recommend_for_cart(
+    payload: CartRecommendRequest
+):
+    """
+    Gợi ý sản phẩm thời gian thực cho phiên mua hàng (Session-based Cart Recommender):
+    Cập nhật danh sách gợi ý ngay khi người dùng thêm / bớt sản phẩm trong giỏ hàng demo.
+    """
+    service = ModelService.get_instance()
+    return service.recommend_for_cart(
+        cart_items=payload.cart_items,
+        top_k=payload.top_k,
+        cluster_id=payload.cluster_id
+    )
+
     

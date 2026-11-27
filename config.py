@@ -69,6 +69,8 @@ CLUSTER_K_SCORES_PATH: Path = MODELS_DIR / "cluster_k_scores.json"
 RECOMMENDERS_PATH: Path = MODELS_DIR / "recommenders.pkl"
 POPULARITY_GLOBAL_PATH: Path = MODELS_DIR / "popularity_global.json"
 METRICS_PATH: Path = MODELS_DIR / "metrics.json"
+ASSOCIATION_RULES_PATH: Path = MODELS_DIR / "association_rules.json"
+BOUGHT_TOGETHER_PATH: Path = MODELS_DIR / "frequently_bought_together.json"
 
 # ---------------------------------------------------------
 # THAM SỐ XỬ LÝ DỮ LIỆU

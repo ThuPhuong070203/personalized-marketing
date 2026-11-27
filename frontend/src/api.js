@@ -64,4 +64,25 @@ export const api = {
 
   // Chỉ số đánh giá
   getMetrics: () => request('/metrics'),
+
+  // Khai phá luật kết hợp FP-Growth
+  getAssociationRules: ({ search = '', minConfidence = 0, minLift = 0, sortBy = 'lift', limit = 50, offset = 0 } = {}) =>
+    request(
+      `/association-rules?search=${encodeURIComponent(search)}&min_confidence=${minConfidence}&min_lift=${minLift}&sort_by=${sortBy}&limit=${limit}&offset=${offset}`
+    ),
+
+  // Sản phẩm thường được mua cùng
+  getBoughtTogether: (stockcode, topK = 6) =>
+    request(`/products/${encodeURIComponent(stockcode)}/bought-together?top_k=${topK}`),
+
+  // Gợi ý sản phẩm thời gian thực theo giỏ hàng
+  recommendForCart: (cartItems, topK = 10, clusterId = null) =>
+    request('/recommend/cart', {
+      method: 'POST',
+      body: JSON.stringify({
+        cart_items: cartItems,
+        top_k: topK,
+        cluster_id: clusterId,
+      }),
+    }),
 };

@@ -1,24 +1,29 @@
-# Personalized Marketing – Phân cụm khách hàng & Gợi ý sản phẩm
+# Personalized Marketing – Phân cụm khách hàng, Gợi ý sản phẩm & Khai phá giỏ hàng
 
-Web demo phân cụm khách hàng (RFM + K-Means) và gợi ý sản phẩm (6 thuật toán) trên bộ dữ liệu **H&M Personalized Fashion Recommendations** (~31,8 triệu giao dịch thời trang).
+Hệ thống Web Demo hoàn chỉnh cho bài toán **Personalized Marketing** trên bộ dữ liệu lớn **H&M Personalized Fashion Recommendations** (~31,8 triệu giao dịch thời trang trong 2 năm):
+- **Phân cụm khách hàng:** RFM + K-Means (K=4), trực quan hóa PCA 2D và gợi ý chiến dịch tương ứng từng phân khúc.
+- **Gợi ý sản phẩm cá nhân hóa:** 6 thuật toán đối sánh (Popularity, Cluster-Pop, Item-CF, ALS, Content-Based, Hybrid Recommender).
+- **Cơ chế giải thích gợi ý (Explainable AI):** Mỗi sản phẩm gợi ý đều kèm lý do tường minh (*"Vì bạn đã mua món A"*, *"Cùng phong cách thời trang với món B"*, *"Thường mua cùng món C"*...).
+- **Khai phá luật kết hợp (FP-Growth):** Khám phá 261 luật kết hợp liên kết sản phẩm (Market Basket Analysis) với chỉ số Support, Confidence, Lift cao; mục *"Thường được mua cùng"* (Frequently Bought Together).
+- **Giỏ hàng Demo thời gian thực (Real-time Session Recommender):** Mô phỏng thêm/bớt sản phẩm trong giỏ, danh sách gợi ý cập nhật tức thì theo nội dung giỏ hàng.
 
-📄 Chi tiết về dữ liệu, phương pháp, kết quả và hướng phát triển: xem **[proposal.md](proposal.md)**.
+📄 Chi tiết về bài toán, phương pháp toán học, kết quả thực nghiệm và kiến trúc: xem **[proposal.md](proposal.md)**.
 
 ---
 
-## 1. Yêu cầu
+## 1. Yêu cầu hệ thống
 
 | Phần mềm / Tài khoản | Phiên bản | Ghi chú |
 |---|---|---|
-| Python | 3.10 trở lên | |
+| Python | 3.10 trở lên | Khuyến nghị Python 3.11 hoặc 3.12 |
 | Node.js | 18 trở lên | Kèm `npm` |
-| Git | bất kỳ | Để tải mã nguồn |
-| Tài khoản Kaggle | – | Bắt buộc, để tải dữ liệu (miễn phí) |
-| RAM | 16 GB (khuyến nghị) | Máy 8 GB vẫn chạy được nếu giảm khoảng thời gian dữ liệu, xem mục 5 |
+| Git | Bất kỳ | Để tải mã nguồn |
+| Tài khoản Kaggle | – | Bắt buộc nếu muốn tải lại dữ liệu gốc từ đầu (miễn phí) |
+| RAM | 16 GB (khuyến nghị) | Máy 8 GB vẫn chạy được nếu dùng tập dữ liệu 6 tháng gần nhất |
 | Ổ đĩa trống | ≥ 10 GB | 3 file CSV ~4 GB + bản Parquet + dữ liệu sau xử lý |
 | Docker | – | Tùy chọn, nếu muốn chạy bằng Docker Compose |
 
-Dữ liệu H&M **không có sẵn trong repo** (file giao dịch ~3,5 GB). Bước 3.1 bên dưới hướng dẫn tải về. Ảnh sản phẩm thì **có sẵn trong repo** (`data/images/`).
+Dữ liệu H&M **không có sẵn trong repo Git** (file giao dịch ~3,5 GB). Bước 3 bên dưới hướng dẫn tải về. Thư viện ảnh sản phẩm đã có sẵn trong `data/images/`.
 
 ---
 
@@ -26,171 +31,157 @@ Dữ liệu H&M **không có sẵn trong repo** (file giao dịch ~3,5 GB). Bư�
 
 ```
 personalized-marketing/
-├── config.py                    # Đường dẫn, hằng số, siêu tham số dùng chung
-├── requirements.txt             # Thư viện Python
+├── config.py                    # Cấu hình tập trung: đường dẫn, hằng số, siêu tham số
+├── requirements.txt             # Danh sách thư viện Python (polars, implicit, mlxtend...)
+├── run_app.bat                  # Script khởi động tự động 1-click (Backend + Frontend)
 ├── docker-compose.yml
-├── README.md                    # Hướng dẫn chạy (file này)
-├── proposal.md                  # Mô tả chi tiết dự án
+├── README.md                    # Hướng dẫn chạy và sử dụng hệ thống (file này)
+├── proposal.md                  # Báo cáo đề xuất & tài liệu kỹ thuật chi tiết
 ├── data/
 │   ├── raw/hm/                  # Dữ liệu gốc H&M (tải bằng download_hm.py)
-│   ├── processed/               # Sinh ra từ process.py
-│   └── images/                  # Ảnh thật của 15.000 sản phẩm bán chạy (có sẵn trong repo)
+│   ├── processed/               # Dữ liệu sạch, train/test, RFM, ma trận tương tác (Parquet)
+│   └── images/                  # Ảnh thật 15.000 sản phẩm bán chạy nhất H&M
 ├── data_processing/
-│   ├── download_hm.py           # Tải 3 file CSV từ Kaggle
+│   ├── download_hm.py           # Tải 3 file CSV từ Kaggle API
 │   ├── process.py               # Làm sạch dữ liệu, chia train/test, tính RFM (Polars)
-│   ├── fetch_images.py          # Gán đường dẫn ảnh vào products.csv (hoặc tải ảnh qua Kaggle API)
-│   └── kaggle_export_images.py  # Chạy trên Kaggle Notebook: xuất ảnh 15.000 sản phẩm thành file zip
+│   ├── fetch_images.py          # Gán đường dẫn ảnh vào products.csv
+│   └── kaggle_export_images.py  # Script xuất ảnh trên Kaggle Notebook thành zip
 ├── backend/
-│   ├── algorithms/              # Phân cụm, gợi ý, đánh giá
-│   ├── app/                     # FastAPI
-│   ├── models/                  # Sinh ra từ train.py
-│   └── train.py                 # Huấn luyện + đánh giá
-└── frontend/                    # React + Vite
+│   ├── algorithms/
+│   │   ├── clustering.py        # RFM, K-Means, Silhouette, PCA 2D
+│   │   ├── recommender.py       # 6 mô hình gợi ý (Popularity, Cluster-Pop, Item-CF, ALS, Content, Hybrid)
+│   │   ├── association.py       # Khai phá luật kết hợp FP-Growth & Thường được mua cùng
+│   │   └── evaluate.py          # Đánh giá Precision@K, Recall@K, MAP@K, NDCG@K, Coverage@K
+│   ├── app/
+│   │   ├── main.py              # FastAPI endpoints RESTful
+│   │   ├── schemas.py           # Pydantic schemas dữ liệu đầu vào/ra
+│   │   └── services.py          # Service nạp artifacts, tra cứu O(1), sinh gợi ý & giải thích
+│   ├── models/                  # Lưu trữ toàn bộ artifacts đã huấn luyện (pkl, parquet, json)
+│   └── train.py                 # Pipeline huấn luyện toàn bộ phân cụm, gợi ý và luật kết hợp
+└── frontend/                    # Giao diện người dùng React (Vite + Dark Obsidian UI)
+    ├── src/
+    │   ├── components/          # ProductCard, Navbar, BoughtTogetherModal, ClusterScatter...
+    │   ├── pages/
+    │   │   ├── Overview.jsx         # Dashboard tổng quan phân cụm RFM & PCA 2D
+    │   │   ├── Customers.jsx        # Tra cứu hồ sơ khách hàng & lịch sử mua gần nhất
+    │   │   ├── Recommend.jsx        # Thử nghiệm & so sánh 6 thuật toán gợi ý kèm lý do
+    │   │   ├── CartDemo.jsx         # Giỏ hàng demo & gợi ý thời gian thực (Session-based)
+    │   │   ├── AssociationRules.jsx # Khám phá luật kết hợp FP-Growth (Lift, Confidence)
+    │   │   └── Metrics.jsx          # Bảng chỉ số đánh giá kỹ thuật toàn diện
+    │   ├── api.js               # Client gọi API FastAPI
+    │   └── index.css            # Design System (Obsidian Dark Mode, Glassmorphism)
+    └── package.json
 ```
-
-Các thư mục `data/raw/hm/`, `data/processed/` và `backend/models/` **sinh ra khi chạy pipeline** ở bước 3.
 
 ---
 
-## 3. Chạy trực tiếp (Windows / PowerShell)
+## 3. Khởi động nhanh hệ thống
 
-Mọi lệnh bên dưới chạy tại thư mục `personalized-marketing`, trừ khi có ghi `cd`.
+Nếu máy đã có sẵn các file artifacts trong `backend/models/` và thư mục `data/`:
 
-### Bước 1 – Tải mã nguồn
+### 🚀 Cách 1: Khởi động 1-click (Windows)
+Click đúp vào file **`run_app.bat`** tại thư mục gốc `personalized-marketing`.
+File sẽ tự động mở 2 terminal chạy Backend và Frontend, đồng thời tự bật trình duyệt web tới **http://localhost:5173**.
 
+---
+
+### 💻 Cách 2: Khởi động thủ công (2 cửa sổ Terminal)
+
+Mọi lệnh chạy tại thư mục `personalized-marketing`:
+
+**Cửa sổ 1 – Khởi động Backend (FastAPI):**
 ```powershell
-git clone https://github.com/ThuPhuong070203/personalized-marketing.git
-cd personalized-marketing
+python -m uvicorn backend.app.main:app --reload --port 8000
+```
+*Chờ khoảng ~15–20 giây cho đến khi terminal in ra dòng `[API Service] Sẵn sàng phục vụ yêu cầu!`.*
+
+**Cửa sổ 2 – Khởi động Frontend (React Vite):**
+```powershell
+cd frontend
+npm run dev
 ```
 
-### Bước 2 – Cài thư viện Python
+* Mở trình duyệt: **http://localhost:5173**
+* Tài liệu tương tác Swagger API: **http://localhost:8000/docs**
 
+---
+
+## 4. Quy trình tải dữ liệu và huấn luyện từ đầu
+
+Nếu bạn clone repo mới tinh hoặc muốn huấn luyện lại toàn bộ mô hình:
+
+### Bước 1 – Cài đặt thư viện
 ```powershell
-# (Tùy chọn) tạo và kích hoạt môi trường ảo
-python -m venv venv
-venv\Scripts\activate
-
 python -m pip install -r requirements.txt
+cd frontend
+npm install
+cd ..
 ```
 
-### Bước 3 – Tải dữ liệu, xử lý & huấn luyện
-
-**3.0. Chuẩn bị tài khoản Kaggle** (làm 1 lần):
-
-1. Vào [trang cuộc thi H&M](https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations), đăng nhập, mở tab **Rules** và bấm **I Understand and Accept**. Không đồng ý luật thì sẽ không tải được.
-2. Lấy API key: kaggle.com → ảnh đại diện → **Settings** → **API Tokens** → **Create Legacy API Key**, máy sẽ tải về file `kaggle.json`.
+### Bước 2 – Chuẩn bị tài khoản Kaggle (Làm 1 lần)
+1. Đăng nhập [Kaggle](https://www.kaggle.com/), vào trang cuộc thi [H&M Recommendations](https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations), mở tab **Rules** và bấm **I Understand and Accept**.
+2. Lấy API key: Vào ảnh đại diện $\rightarrow$ **Settings** $\rightarrow$ **API Tokens** $\rightarrow$ **Create Legacy API Key** để tải file `kaggle.json`.
 3. Đặt file vào `C:\Users\<tên-máy>\.kaggle\kaggle.json`:
    ```powershell
    mkdir $env:USERPROFILE\.kaggle
    Move-Item $env:USERPROFILE\Downloads\kaggle.json $env:USERPROFILE\.kaggle\ -Force
    ```
 
-**3.1 → 3.4. Chạy pipeline theo đúng thứ tự:**
-
+### Bước 3 – Chạy pipeline dữ liệu & mô hình
 ```powershell
-# 3.1. Tải 3 file CSV (~4 GB, vài phút đến vài chục phút tùy mạng)
+# 3.1. Tải 3 file dữ liệu CSV từ Kaggle (~4 GB)
 python data_processing/download_hm.py
 
-# 3.2. Làm sạch dữ liệu, chia train/test, tính RFM (~1 phút)
+# 3.2. Chuyển sang Parquet, làm sạch dữ liệu, chia train/test theo thời gian, tính RFM (~1 phút)
 python data_processing/process.py
 
-# 3.3. Gán đường dẫn ảnh vào products.csv (vài giây, ảnh đã có sẵn trong repo)
+# 3.3. Gán đường dẫn ảnh sản phẩm vào products.csv (ảnh đã có sẵn trong data/images)
 python data_processing/fetch_images.py --top-n 0
 
-# 3.4. Huấn luyện và đánh giá mô hình (~6 phút)
+# 3.4. Huấn luyện phân cụm, 6 mô hình gợi ý, đánh giá và khai phá luật FP-Growth (~6 phút)
 python backend/train.py
 ```
 
-> Thời gian đo trên laptop RAM 16 GB: `process.py` ~59 giây (lần đầu cộng thêm vài phút để chuyển CSV sang Parquet), `train.py` ~350 giây.
-
-**Về bước 3.3 (ảnh sản phẩm):**
-
-- Ảnh là **ảnh thật của H&M** cho 15.000 sản phẩm bán chạy nhất (~190 MB, 14.978 sản phẩm có ảnh), lưu ở `data/images/` kèm `_manifest.json`.
-- Ảnh **đã có sẵn trong repo**, nên bước này chỉ gán đường dẫn ảnh vào `products.csv`, không tải gì.
-- Nếu **muốn tạo lại ảnh từ đầu**: không nên tải từng ảnh qua Kaggle API vì sẽ bị giới hạn tốc độ (lỗi 429). Cách khuyên dùng:
-  1. Trên trang cuộc thi H&M → tab **Code** → **New Notebook** (dữ liệu cuộc thi được gắn sẵn).
-  2. Dán toàn bộ nội dung `data_processing/kaggle_export_images.py` vào một ô và chạy (~17 phút). Muốn tắt máy trong lúc chờ thì dùng **Save Version → Save & Run All (Commit)** để chạy ngầm.
-  3. Tải file `hm_images.zip` ở tab **Output** của notebook.
-  4. Giải nén vào dự án:
-     ```powershell
-     Expand-Archive -Path $env:USERPROFILE\Downloads\hm_images.zip -DestinationPath data -Force
-     ```
-  5. Chạy `python data_processing/fetch_images.py --top-n 0`.
-- Sản phẩm không có ảnh dùng `placeholder.jpg`.
-
-### Bước 4 – Chạy backend
-
-```powershell
-cd backend
-uvicorn app.main:app --reload --port 8000
-```
-
-- Lần khởi động đầu mất ~40 giây (nạp mô hình + tạo cache lịch sử mua hàng); các lần sau ~30 giây.
-- Chờ tới dòng `[API Service] Sẵn sàng phục vụ yêu cầu!`. Log sẽ in kèm **mã khách mẫu cho từng nhóm** để dùng khi demo.
-- Tài liệu API: http://localhost:8000/docs
-
-### Bước 5 – Chạy frontend (mở terminal mới)
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Mở trình duyệt: http://localhost:5173
-
 ---
 
-## 4. Chạy bằng Docker Compose
+## 5. Các tính năng nổi bật trên Web Demo
 
-Chạy xong **bước 3** ở trên (để có dữ liệu trong `data/` và mô hình trong `backend/models/`), rồi:
-
-```powershell
-docker compose up --build
-```
-
-- Frontend: http://localhost:5173
-- Backend: http://localhost:8000
-
-> Cách chạy bằng Docker chưa được kiểm thử đầy đủ; nếu gặp lỗi, dùng cách chạy trực tiếp ở mục 3.
-
----
-
-## 5. Lỗi thường gặp
-
-| Lỗi | Nguyên nhân | Cách sửa |
+| Trang | Đường dẫn | Chức năng chính |
 |---|---|---|
-| `429 Client Error: Too Many Requests` khi tải ảnh | Kaggle giới hạn tốc độ tải từng file | Dừng lại; dùng cách lấy ảnh qua Kaggle Notebook ở bước 3.3 |
-| `UnauthenticatedError: User is not authenticated` | Chưa có hoặc đặt sai `kaggle.json` | Kiểm tra lại bước 3.0, file phải nằm ở `C:\Users\<tên-máy>\.kaggle\kaggle.json` |
-| Lỗi `403 Forbidden` khi tải | Chưa đồng ý luật cuộc thi | Vào tab **Rules** trên Kaggle, bấm **I Understand and Accept** |
-| `FileNotFoundError: ...data\raw\hm\transactions_train.csv` | Dữ liệu chưa nằm đúng chỗ | Đặt 3 file CSV vào `data/raw/hm/` (không phải `data/raw/` hay `data/`) |
-| `MemoryError` hoặc máy treo khi chạy `process.py` / `train.py` | Không đủ RAM | Tắt bớt ứng dụng; hoặc trong `config.py` đặt `DATA_START_DATE` gần hơn (ví dụ `"2020-03-23"` = 6 tháng) và giảm `MAX_ITEMS_CF`, `MAX_CUSTOMERS_RECSYS` |
-| `venv\Scripts\activate : The module 'venv' could not be loaded` | Chưa tạo môi trường ảo | Chạy `python -m venv venv` trước, hoặc bỏ qua bước kích hoạt |
-| `npm : File ... cannot be loaded because running scripts is disabled` | PowerShell chặn chạy script | `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` |
-| `ModuleNotFoundError: No module named ...` | Thiếu thư viện, hoặc cài vào một bản Python khác | `python -m pip install -r requirements.txt` |
-| `can't open file ... No such file or directory` | Đứng sai thư mục | `cd` vào thư mục `personalized-marketing` |
-| `docker : The term 'docker' is not recognized` | Máy chưa cài Docker | Cài [Docker Desktop](https://www.docker.com/products/docker-desktop/) (cần WSL 2, khởi động lại máy), hoặc chạy trực tiếp theo mục 3 |
-| Web báo `Failed to fetch` | Backend chưa chạy hoặc đang khởi động | Bật backend (bước 4), chờ dòng "Sẵn sàng phục vụ yêu cầu!" |
-| Web hiện ảnh "Chưa có ảnh" hàng loạt | Đã chạy `process.py` sau khi gán ảnh | Chạy lại `python data_processing/fetch_images.py --top-n 0`, rồi khởi động lại backend và nhấn `Ctrl + F5` |
-
-> ⚠️ `process.py` ghi lại `products.csv` từ đầu. Mỗi lần chạy lại `process.py` thì chạy lại `fetch_images.py --top-n 0` để gán lại cột ảnh.
+| **Phân Cụm** | `/` | Trực quan hóa 4 nhóm khách hàng (VIP, Trung thành, Mới, Nguy cơ rời bỏ), tỷ lệ %, biểu đồ phân tán PCA 2D và top sản phẩm bán chạy theo từng cụm |
+| **Khách Hàng** | `/customers` | Tra cứu hồ sơ khách hàng theo ID, xem chi tiết các chỉ số R-F-M, 10 giao dịch mua gần nhất, thêm nhanh sản phẩm vào giỏ hàng demo |
+| **Gợi Ý Cá Nhân** | `/recommend` | Thử nghiệm 6 thuật toán gợi ý (Hybrid, ALS, Item-CF, Content, Cluster-Pop, Popularity), so sánh 2 mô hình song song (A/B), kèm **lý do gợi ý trực quan** (*"Vì bạn đã mua món A"*, *"Cùng phong cách thời trang với B"*...) |
+| **Giỏ Hàng Demo** | `/cart` | **Session-based Recommender:** Thêm/bớt sản phẩm trong giỏ hàng, hệ thống tự động tính toán lại ma trận tương tác và cập nhật danh sách gợi ý thời gian thực kèm lý do đối sánh theo giỏ |
+| **Luật Kết Hợp** | `/association-rules` | **Market Basket Analysis:** Tra cứu 261 luật kết hợp khai phá bằng thuật toán FP-Growth, lọc theo ngưỡng Support, Confidence, Lift (lên tới 1.372x), xem cặp phối đồ thời trang $A \rightarrow B$ |
+| **Đánh Giá Mô Hình** | `/metrics` | Bảng so sánh chỉ số định lượng Precision@K, Recall@K, MAP@K, NDCG@K, Coverage@K giữa các mô hình trên tập test 28 ngày |
 
 ---
 
-## 6. API Endpoints
+## 6. Danh mục RESTful API Endpoints
 
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| `GET` | `/health` | Kiểm tra hệ thống đang chạy |
-| `GET` | `/customers?search=&limit=50&offset=0` | Danh sách khách hàng (tìm theo mã, phân trang); khách có gợi ý cá nhân hóa được xếp trước |
-| `GET` | `/customers/{customer_id}` | Hồ sơ RFM, nhóm và 10 sản phẩm mua gần nhất của khách |
-| `GET` | `/clusters` | Thông tin các nhóm: tên, số khách, RFM trung bình, chiến dịch |
-| `GET` | `/clusters/{cluster_id}` | Chi tiết một nhóm kèm top 10 sản phẩm bán chạy trong nhóm |
-| `GET` | `/clusters/points` | Tọa độ PCA 2D (mẫu 2.000 khách) để vẽ biểu đồ phân tán |
-| `GET` | `/recommend/{customer_id}?top_k=10&model=hybrid` | Gợi ý sản phẩm cho khách (tự fallback nếu là khách mới) |
-| `GET` | `/products/{article_id}` | Thông tin và ảnh của một sản phẩm |
-| `GET` | `/metrics` | Toàn bộ chỉ số đánh giá phân cụm và gợi ý |
+| `GET` | `/health` | Kiểm tra trạng thái hoạt động của hệ thống backend |
+| `GET` | `/customers` | Lấy danh sách khách hàng (tìm kiếm theo ID, phân trang) |
+| `GET` | `/customers/{customer_id}` | Lấy chi tiết hồ sơ RFM, cụm và 10 giao dịch gần nhất của khách |
+| `GET` | `/clusters` | Lấy thông tin hồ sơ các cụm: tên, quy mô, RFM trung bình, chiến dịch |
+| `GET` | `/clusters/{cluster_id}` | Chi tiết một cụm kèm top 10 sản phẩm bán chạy nhất cụm |
+| `GET` | `/clusters/points` | Tọa độ PCA 2D (mẫu 2.000 khách) phục vụ vẽ biểu đồ phân tán |
+| `GET` | `/recommend/{customer_id}` | Gợi ý sản phẩm cá nhân hóa theo thuật toán chỉ định kèm lý do giải thích |
+| `POST` | `/recommend/cart` | **Gợi ý thời gian thực theo giỏ hàng (Session-based Recommender)** |
+| `GET` | `/association-rules` | **Danh sách các luật kết hợp FP-Growth (lọc theo Support, Confidence, Lift)** |
+| `GET` | `/products/{stockcode}/bought-together` | **Top sản phẩm thường được mua cùng món chỉ định (FP-Growth + Item-CF)** |
+| `GET` | `/products/{stockcode}` | Lấy thông tin chi tiết và ảnh của một sản phẩm |
+| `GET` | `/metrics` | Lấy toàn bộ chỉ số đánh giá phân cụm và các mô hình gợi ý |
 
-> `customer_id` trong API là **số nguyên ngắn** do hệ thống tự đánh (H&M dùng chuỗi mã hóa 64 ký tự, quá dài để gõ). Bảng đối chiếu lưu ở `data/processed/customer_id_map.parquet`.
->
-> Giá trong dữ liệu H&M **đã được chuẩn hóa** (không phải tiền thật), nên web hiển thị giá trị dạng số thập phân, không kèm đơn vị tiền tệ.
+---
+
+## 7. Xử lý sự cố thường gặp
+
+| Hiện tượng | Nguyên nhân | Hướng dẫn khắc phục |
+|---|---|---|
+| Web báo `Failed to fetch` | Backend FastAPI chưa chạy hoặc đang tải dữ liệu | Khởi động backend (`python -m uvicorn backend.app.main:app --port 8000`) và chờ thông báo sẵn sàng |
+| Lỗi `ModuleNotFoundError: No module named 'mlxtend'` | Chưa cài gói khai phá luật kết hợp | Chạy lệnh `python -m pip install mlxtend` |
+| Web hiển thị ảnh placeholder thay vì ảnh thật | Chưa chạy gán đường dẫn ảnh | Chạy lệnh `python data_processing/fetch_images.py --top-n 0` rồi tải lại trang (`Ctrl + F5`) |
+| Lỗi `429 Client Error` khi tải ảnh | Bị giới hạn tốc độ tải Kaggle API | Thư mục `data/images` đã có sẵn ảnh sản phẩm trong repo, không cần tải lại từng ảnh |
+| Lỗi bộ nhớ `MemoryError` trên máy RAM nhỏ | Dữ liệu giao dịch lớn | Giữ nguyên cấu hình mặc định (1 năm gần nhất, 10.000 sản phẩm phổ biến nhất cho mô hình gợi ý) |

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import ProductCard from '../components/ProductCard';
 import LoadingSpinner from '../components/LoadingSpinner';
+import BoughtTogetherModal from '../components/BoughtTogetherModal';
 import {
   Sparkles,
   AlertTriangle,
@@ -14,7 +15,8 @@ import {
   Layers,
   Crown,
   Award,
-  ShieldAlert
+  ShieldAlert,
+  ShoppingCart
 } from 'lucide-react';
 
 const MODEL_OPTIONS = [
@@ -26,7 +28,7 @@ const MODEL_OPTIONS = [
   { id: 'popularity', name: 'Popularity (Bán chạy toàn hệ thống)', desc: 'Dành cho khách hàng mới (Cold-Start baseline)' },
 ];
 
-export default function Recommend() {
+export default function Recommend({ onAddToCart, cart = [] }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCid = searchParams.get('customer_id') || '524769';
 
@@ -40,6 +42,15 @@ export default function Recommend() {
   const [resultsB, setResultsB] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  // Modal mua cùng
+  const [modalStockcode, setModalStockcode] = useState(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const openBoughtTogether = (stockcode) => {
+    setModalStockcode(stockcode);
+    setIsModalOpen(true);
+  };
 
   // Danh sách khách hàng mẫu đại diện cho đủ 4 cụm + cold-start
   const sampleCustomers = [
@@ -320,16 +331,24 @@ export default function Recommend() {
               </div>
 
               <div className="product-grid">
-                {resultsA.items.map((item, idx) => (
-                  <ProductCard
-                    key={item.stockcode}
-                    stockcode={item.stockcode}
-                    description={item.description}
-                    score={item.score}
-                    image={item.image}
-                    rank={idx + 1}
-                  />
-                ))}
+                {resultsA.items.map((item, idx) => {
+                  const isInCart = cart.some((c) => String(c.stockcode) === String(item.stockcode));
+                  return (
+                    <ProductCard
+                      key={item.stockcode}
+                      stockcode={item.stockcode}
+                      description={item.description}
+                      score={item.score}
+                      image={item.image}
+                      rank={idx + 1}
+                      reason={item.reason}
+                      reasonType={item.reason_type}
+                      onAddToCart={onAddToCart}
+                      onViewBoughtTogether={openBoughtTogether}
+                      isInCart={isInCart}
+                    />
+                  );
+                })}
               </div>
             </div>
           ) : (
@@ -344,16 +363,24 @@ export default function Recommend() {
                 </div>
 
                 <div className="product-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
-                  {resultsA.items.map((item, idx) => (
-                    <ProductCard
-                      key={`a-${item.stockcode}`}
-                      stockcode={item.stockcode}
-                      description={item.description}
-                      score={item.score}
-                      image={item.image}
-                      rank={idx + 1}
-                    />
-                  ))}
+                  {resultsA.items.map((item, idx) => {
+                    const isInCart = cart.some((c) => String(c.stockcode) === String(item.stockcode));
+                    return (
+                      <ProductCard
+                        key={`a-${item.stockcode}`}
+                        stockcode={item.stockcode}
+                        description={item.description}
+                        score={item.score}
+                        image={item.image}
+                        rank={idx + 1}
+                        reason={item.reason}
+                        reasonType={item.reason_type}
+                        onAddToCart={onAddToCart}
+                        onViewBoughtTogether={openBoughtTogether}
+                        isInCart={isInCart}
+                      />
+                    );
+                  })}
                 </div>
               </div>
 
@@ -368,17 +395,24 @@ export default function Recommend() {
 
                 {resultsB && (
                   <div className="product-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
-                    {resultsB.items.map((item, idx) => (
-                      <ProductCard
-                        key={item.stockcode}
-                        stockcode={item.stockcode}
-                        description={item.description}
-                        score={item.score}
-                        image={item.image}
-                        rank={idx + 1}
-                        reason={item.reason}
-                      />
-                    ))}
+                    {resultsB.items.map((item, idx) => {
+                      const isInCart = cart.some((c) => String(c.stockcode) === String(item.stockcode));
+                      return (
+                        <ProductCard
+                          key={`b-${item.stockcode}`}
+                          stockcode={item.stockcode}
+                          description={item.description}
+                          score={item.score}
+                          image={item.image}
+                          rank={idx + 1}
+                          reason={item.reason}
+                          reasonType={item.reason_type}
+                          onAddToCart={onAddToCart}
+                          onViewBoughtTogether={openBoughtTogether}
+                          isInCart={isInCart}
+                        />
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -386,6 +420,15 @@ export default function Recommend() {
           )}
         </div>
       ) : null}
+
+      {/* Modal thường được mua cùng */}
+      <BoughtTogetherModal
+        stockcode={modalStockcode}
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onAddToCart={onAddToCart}
+        cartItems={cart}
+      />
     </div>
   );
 }

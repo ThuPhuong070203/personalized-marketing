@@ -6,6 +6,7 @@ scipy
 scikit-learn
 implicit
 joblib
+mlxtend
 kagglehub
 Pillow
 fastapi

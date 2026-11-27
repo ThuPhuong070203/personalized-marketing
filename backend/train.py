@@ -39,6 +39,7 @@ from backend.algorithms.evaluate import (
     evaluate_clustering,
     evaluate_recommender
 )
+from backend.algorithms.association import build_and_save_artifacts as train_association_rules
 
 
 def verify_inputs():
@@ -278,6 +279,10 @@ def main():
 
     # 3. Đánh giá
     evaluate_all(models_dict, test_truth, interactions, clustering_metrics)
+
+    # 4. Khai phá luật kết hợp (FP-Growth) & Thường được mua cùng
+    print("\n--- [4/4] KHAI PHÁ LUẬT KẾT HỢP (FP-GROWTH) ---")
+    train_association_rules()
 
     print("=" * 60)
     print(f"HOÀN THÀNH TOÀN BỘ QUÁ TRÌNH HUẤN LUYỆN trong {time.time() - total_start:.2f} giây!")

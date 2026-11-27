@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, getImageUrl } from '../api';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { Search, Users, AlertTriangle, ArrowRight, Clock, ShoppingCart, DollarSign, ChevronRight, ChevronLeft } from 'lucide-react';
+import { Search, Users, AlertTriangle, ArrowRight, Clock, ShoppingCart, DollarSign, ChevronRight, ChevronLeft, Plus, Check } from 'lucide-react';
 
 const PAGE_SIZE = 50;
 
@@ -10,7 +10,7 @@ const PAGE_SIZE = 50;
 const fmtValue = (v, digits = 3) =>
   Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-export default function Customers() {
+export default function Customers({ onAddToCart, cart = [] }) {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(0);
@@ -287,13 +287,36 @@ export default function Customers() {
                             Mã: {item.stockcode} • Ngày: {item.invoice_date}
                           </div>
                         </div>
-                        <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                            {fmtValue(item.total_price, 4)}
+                        <div style={{ textAlign: 'right', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                          <div>
+                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                              {fmtValue(item.total_price, 4)}
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
+                              SL: {item.quantity}
+                            </div>
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                            SL: {item.quantity}
-                          </div>
+                          {onAddToCart && (
+                            <button
+                              type="button"
+                              className={`btn-card-action ${cart.some((c) => String(c.stockcode) === String(item.stockcode)) ? 'btn-in-cart' : 'btn-add-cart'}`}
+                              style={{ padding: '0.35rem 0.65rem', fontSize: '0.75rem' }}
+                              onClick={() =>
+                                onAddToCart({
+                                  stockcode: item.stockcode,
+                                  description: item.description,
+                                  image: item.image,
+                                })
+                              }
+                              title="Thêm sản phẩm này vào Giỏ hàng Demo"
+                            >
+                              {cart.some((c) => String(c.stockcode) === String(item.stockcode)) ? (
+                                <Check size={13} />
+                              ) : (
+                                <Plus size={13} />
+                              )}
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}

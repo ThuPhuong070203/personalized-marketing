@@ -52,6 +52,9 @@ class ProductRecommendItem(BaseModel):
     description: str
     score: float
     image: str
+    reason: str | None = None
+    reason_type: str | None = None
+    related_stockcode: str | None = None
 
 
 class ClusterDetail(BaseModel):
@@ -71,6 +74,7 @@ class ProductDetail(BaseModel):
     description: str
     n_purchases: int
     image: str
+    product_type: str | None = None
 
 
 class ClusterBrief(BaseModel):
@@ -89,3 +93,56 @@ class RecommendResponse(BaseModel):
 class MetricsResponse(BaseModel):
     clustering: dict[str, Any]
     recommenders: dict[str, Any]
+
+
+class AssociationRuleItem(BaseModel):
+    id: int
+    antecedent_stockcode: str
+    antecedent_description: str
+    antecedent_image: str
+    antecedent_type: str | None = None
+    consequent_stockcode: str
+    consequent_description: str
+    consequent_image: str
+    consequent_type: str | None = None
+    support: float
+    confidence: float
+    lift: float
+    explanation: str | None = None
+
+
+class AssociationRulesResponse(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    summary: dict[str, Any]
+    rules: list[AssociationRuleItem]
+
+
+class BoughtTogetherItem(BaseModel):
+    stockcode: str
+    description: str
+    image: str
+    product_type: str | None = None
+    confidence: float
+    lift: float
+    support: float
+    reason: str
+
+
+class BoughtTogetherResponse(BaseModel):
+    stockcode: str
+    product: ProductDetail | None = None
+    items: list[BoughtTogetherItem]
+
+
+class CartRecommendRequest(BaseModel):
+    cart_items: list[str] = Field(..., description="Danh sách mã sản phẩm (stockcodes) trong giỏ hàng")
+    top_k: int = Field(10, ge=1, le=50)
+    cluster_id: int | None = None
+
+
+class CartRecommendResponse(BaseModel):
+    cart_count: int
+    cart_items: list[ProductDetail]
+    recommendations: list[ProductRecommendItem]

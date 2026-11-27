@@ -1,8 +1,16 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { PieChart, Users, Sparkles, BarChart3, ShoppingBag } from 'lucide-react';
+import {
+  PieChart,
+  Users,
+  Sparkles,
+  BarChart3,
+  ShoppingBag,
+  ShoppingCart,
+  Link2
+} from 'lucide-react';
 
-export default function Navbar() {
+export default function Navbar({ cartCount = 0 }) {
   return (
     <header className="navbar">
       <div className="nav-inner">
@@ -18,19 +26,39 @@ export default function Navbar() {
 
         <nav className="nav-links">
           <NavLink to="/" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} end>
-            <PieChart size={18} />
+            <PieChart size={17} />
             <span>Phân Cụm</span>
           </NavLink>
+
           <NavLink to="/customers" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            <Users size={18} />
+            <Users size={17} />
             <span>Khách Hàng</span>
           </NavLink>
+
           <NavLink to="/recommend" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            <ShoppingBag size={18} />
-            <span>Gợi Ý Sản Phẩm</span>
+            <ShoppingBag size={17} />
+            <span>Gợi Ý Cá Nhân</span>
           </NavLink>
+
+          <NavLink to="/cart" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <ShoppingCart size={17} />
+              {cartCount > 0 && (
+                <span className="nav-cart-badge">
+                  {cartCount}
+                </span>
+              )}
+            </div>
+            <span>Giỏ Hàng Demo</span>
+          </NavLink>
+
+          <NavLink to="/association-rules" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <Link2 size={17} />
+            <span>Luật Kết Hợp</span>
+          </NavLink>
+
           <NavLink to="/metrics" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            <BarChart3 size={18} />
+            <BarChart3 size={17} />
             <span>Đánh Giá Mô Hình</span>
           </NavLink>
         </nav>
