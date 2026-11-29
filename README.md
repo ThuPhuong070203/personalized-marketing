@@ -31,7 +31,7 @@ Hệ thống Web Demo cho bài toán **Personalized Marketing** trên bộ dữ 
 | Ổ đĩa trống | ≥ 10 GB | 3 file CSV ~4 GB + bản Parquet + dữ liệu sau xử lý |
 | Docker | – | Tùy chọn, nếu muốn chạy bằng Docker Compose |
 
-Dữ liệu CSV gốc và dữ liệu đã xử lý không được đảm bảo có sẵn trong repo Git. Người dùng cần tải dữ liệu và chạy pipeline nếu muốn dựng lại dự án từ đầu. Ảnh sản phẩm cũng cần được kiểm tra/chuẩn bị theo hướng dẫn ở Bước 5; không mặc định rằng thư mục `data/images/` đã chứa đầy đủ ảnh.
+Dữ liệu CSV gốc và dữ liệu đã xử lý không được đảm bảo có sẵn trong repo Git. Người dùng cần tải dữ liệu và chạy pipeline nếu muốn dựng lại dự án từ đầu. Riêng **ảnh sản phẩm đã có sẵn trong repo** (`data/images/`): ảnh của top 15.000 sản phẩm bán chạy nhất (14.978 ảnh, chiếm 84,3% lượt mua), không cần tải lại.
 
 ---
 
@@ -50,7 +50,7 @@ personalized-marketing/
 ├── data/
 │   ├── raw/hm/                  # Dữ liệu gốc H&M (tải bằng download_hm.py)
 │   ├── processed/               # Dữ liệu sạch, train/test, RFM, ma trận tương tác (Parquet)
-│   └── images/                  # Ảnh sản phẩm (được chuẩn bị trong bước tải/ánh xạ ảnh)
+│   └── images/                  # Ảnh top 15.000 sản phẩm (14.978 ảnh, có sẵn trong repo)
 │
 ├── data_processing/
 │   ├── download_hm.py           # Tải 3 file CSV từ Kaggle API
@@ -162,17 +162,24 @@ python data_processing/process.py
 
 Chương trình tạo dữ liệu đã làm sạch, dữ liệu train/test, các chỉ số RFM và dữ liệu tương tác trong `data/processed/`. Khoảng thời gian dữ liệu được điều khiển bởi cấu hình trong `config.py`.
 
-### Bước 5 – Chuẩn bị ảnh sản phẩm
+### Bước 5 – Gán ảnh sản phẩm
 
 ```powershell
-python data_processing/fetch_images.py
+python data_processing/fetch_images.py --top-n 0
 ```
 
-Mặc định, số lượng sản phẩm được xử lý lấy theo cấu hình `TOP_N_IMAGES` trong `config.py` (hiện đặt là 10.000). Script cần có nguồn ảnh phù hợp, chẳng hạn dữ liệu ảnh gốc trong `data/raw/hm/images/` hoặc khả năng tải ảnh từ Kaggle. Không nên giả định ảnh trong `data/images/` sẽ tự động được nhận diện làm nguồn đầu vào.
+**Ảnh đã có sẵn trong repo** (`data/images/`): ảnh của top 15.000 sản phẩm bán chạy nhất (14.978 ảnh, chiếm 84,3% lượt mua). Lệnh này **không tải gì**, chỉ ghi đường dẫn ảnh vào `products.csv` để web hiển thị. Chạy mất vài giây.
 
-Nếu muốn thay đổi số lượng sản phẩm, có thể dùng tham số `--top-n` với giá trị phù hợp. Không dùng `--top-n 0` khi muốn tải/chuẩn bị ảnh vì giá trị này không chọn sản phẩm nào.
+✅ Xong khi thấy:
 
-Kiểm tra lại `products.csv` và thư mục `data/images/` sau khi chạy. Những sản phẩm không có ảnh tương ứng có thể hiển thị placeholder.
+```
+Sản phẩm có ảnh         : 14,978 / 70,906
+Tỷ lệ lượt mua có ảnh   : 84.3%
+```
+
+> - Sản phẩm không có ảnh (hàng ít người mua) sẽ hiện ảnh mặc định (placeholder). Toàn bộ 10.000 sản phẩm mà mô hình gợi ý đều có ảnh.
+> - ⚠️ Mỗi lần chạy lại Bước 4 thì chạy lại Bước 5, vì `process.py` ghi đè `products.csv`.
+> - Chạy không có `--top-n 0` (dùng `TOP_N_IMAGES` = 15.000 trong `config.py`) thì script tải bù ảnh còn thiếu từ Kaggle. Với repo đầy đủ ảnh, kết quả vẫn là "Cần tải: 0".
 
 ### Bước 6 – Huấn luyện mô hình
 
@@ -236,6 +243,6 @@ Nếu khởi chạy thành công, truy cập các địa chỉ/cổng được k
 | Lỗi `403 Client Error` khi tải Kaggle | Chưa đồng ý điều khoản cuộc thi | Truy cập trang Rules của cuộc thi trên Kaggle, kéo xuống cuối và bấm Chấp nhận. |
 | Lỗi `UnauthenticatedError` | Chưa đăng nhập Kaggle API | Chạy `kagglehub.login()` và dán Token, hoặc chuyển sang tải file thủ công. |
 | Web báo `Failed to fetch` | Backend FastAPI chưa chạy | Khởi động backend (`python -m uvicorn...`) và chờ thông báo sẵn sàng. |
-| Web hiển thị ảnh placeholder thay vì ảnh thật | Chưa có ảnh tương ứng hoặc đường dẫn ảnh chưa được cập nhật | Kiểm tra nguồn ảnh, chạy lại `python data_processing/fetch_images.py` và kiểm tra `image_path` trong dữ liệu sản phẩm. |
+| Web hiển thị ảnh placeholder thay vì ảnh thật | Chưa có ảnh tương ứng hoặc đường dẫn ảnh chưa được cập nhật | Chạy lại `python data_processing/fetch_images.py --top-n 0` (vài giây), rồi nhấn `Ctrl + F5` trên trình duyệt. Sản phẩm ngoài top 15.000 không có ảnh là bình thường. |
 | Lỗi `429 Client Error` khi tải ảnh | Kaggle giới hạn tần suất yêu cầu | Chờ một thời gian rồi thử lại, giảm số lượng ảnh mỗi lần chạy hoặc sử dụng nguồn ảnh đã tải hợp lệ. |
 | Lỗi bộ nhớ `MemoryError` trên máy RAM nhỏ | Dữ liệu giao dịch quá lớn | Mở `config.py`, điều chỉnh `DATA_START_DATE` sang thời điểm gần hơn để giảm lượng dữ liệu; sau đó chạy lại tiền xử lý và huấn luyện. Kết quả mô hình sẽ thay đổi theo phạm vi dữ liệu. |

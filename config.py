@@ -103,8 +103,10 @@ EVAL_SAMPLE_CUSTOMERS: int = 10_000
 # ---------------------------------------------------------
 # THAM SỐ ẢNH SẢN PHẨM
 # ---------------------------------------------------------
-# Ảnh thật của H&M: chỉ tải ảnh của N sản phẩm bán chạy nhất (bộ đầy đủ ~30 GB)
-TOP_N_IMAGES: int = 10_000
+# Ảnh thật của H&M: chỉ lưu ảnh của N sản phẩm bán chạy nhất (bộ đầy đủ ~30 GB).
+# Repo đã có sẵn ảnh của top 15.000 sản phẩm (14.978 ảnh, chiếm 84,3% lượt mua),
+# fetch_images.py chỉ tải bù những ảnh còn thiếu trong top N.
+TOP_N_IMAGES: int = 15_000
 IMAGE_SIZE: tuple = (400, 400)
 
 # ---------------------------------------------------------
