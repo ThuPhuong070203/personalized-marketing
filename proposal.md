@@ -26,6 +26,7 @@ Marketing cá nhân hóa (Personalized Marketing) giải quyết bài toán này
 - **Cơ chế giải thích gợi ý (Explainable AI):** Cung cấp lý do cụ thể cho từng món được gợi ý (*"Vì bạn đã mua món A"*, *"Cùng phong cách với món B"*, *"Thường mua cùng món C"*...).
 - **Khai phá luật kết hợp (FP-Growth):** Khai phá các tập mục phổ biến và luật kết hợp từ hàng triệu giỏ hàng, phục vụ tính năng *"Thường được mua cùng"* và tối ưu bán kèm.
 - **Giỏ hàng Demo thời gian thực (Session-based Recommender):** Mô phỏng thêm/bớt sản phẩm trong giỏ và cập nhật danh sách gợi ý tức thì.
+- **Lời khuyên marketing cho từng khách hàng:** Từ nhóm RFM và chỉ số R, F của chính khách đó, hệ thống đưa ra mục tiêu, hành động nên làm, kênh liên lạc và ưu đãi phù hợp ngay trên trang hồ sơ khách.
 - **Xây dựng ứng dụng Web Demo trực quan** (FastAPI + React Vite) theo phong cách hiện đại Dark Obsidian, phục vụ demo và kiểm chứng kết quả thực tế.
 
 ---
@@ -66,31 +67,31 @@ Bộ dữ liệu do H&M Group công bố trong cuộc thi [H&M Personalized Fash
 
 ```mermaid
 flowchart TD
-    subgraph DataPipeline ["1. Pipeline Dữ Liệu Lớn"]
-        A[(Kaggle CSV ~4 GB)] --> B[download_hm.py]
-        B --> C[process.py<br/>CSV → Parquet, Làm sạch,<br/>Chia Train/Test, Tính RFM]
-        C --> D[fetch_images.py<br/>Ảnh top 15.000 sản phẩm]
+    subgraph DataPipeline ["1. Pipeline dữ liệu lớn"]
+        A[("Kaggle CSV ~4 GB")] --> B["download_hm.py"]
+        B --> C["process.py<br/>CSV → Parquet, làm sạch,<br/>chia Train/Test, tính RFM"]
+        C --> D["fetch_images.py<br/>Ảnh top 15.000 sản phẩm"]
     end
 
-    subgraph Modeling ["2. Huấn Luyện & Khai Phá"]
-        C --> E1[Clustering<br/>RFM + K-Means K=4 + PCA 2D]
-        C --> E2[Recommenders<br/>Popularity, Item-CF, ALS,<br/>Content-Based, Hybrid]
-        C --> E3[Association Mining<br/>FP-Growth trên 200k giỏ hàng<br/>Support, Confidence, Lift]
-        E1 --> M1[(clustering.pkl<br/>customer_clusters.parquet)]
-        E2 --> M2[(recommenders.pkl<br/>popularity_global.json)]
-        E3 --> M3[(association_rules.json<br/>frequently_bought_together.json)]
+    subgraph Modeling ["2. Huấn luyện & khai phá"]
+        C --> E1["Clustering<br/>RFM + K-Means K=4 + PCA 2D"]
+        C --> E2["Recommenders<br/>Popularity, Item-CF, ALS,<br/>Content-Based, Hybrid"]
+        C --> E3["Association Mining<br/>FP-Growth, Support, Confidence, Lift"]
+        E1 --> M1[("clustering.pkl<br/>customer_clusters.parquet")]
+        E2 --> M2[("recommenders.pkl<br/>popularity_global.json")]
+        E3 --> M3[("association_rules.json<br/>frequently_bought_together.json")]
     end
 
-    subgraph Serving ["3. Tầng Phục Vụ (Backend & Frontend)"]
-        D --> F[FastAPI Backend - Port 8000<br/>• O(1) Tra cứu & Lịch sử mua hàng<br/>• Explainable AI Reason Engine<br/>• Session-based Cart Recommender]
+    subgraph Serving ["3. Tầng phục vụ (Backend & Frontend)"]
+        D --> F["FastAPI Backend – cổng 8000<br/>• Tra cứu hồ sơ & lịch sử mua<br/>• Giải thích gợi ý (XAI)<br/>• Gợi ý theo giỏ hàng"]
         M1 --> F
         M2 --> F
         M3 --> F
-        F <--> G[React Vite Frontend - Port 5173<br/>• Phân cụm & Tọa độ PCA 2D<br/>• Hồ sơ khách & Lịch sử mua<br/>• Gợi ý cá nhân & Đối sánh A/B<br/>• Giỏ hàng Demo thời gian thực<br/>• Khám phá luật FP-Growth]
+        F <--> G["React Vite Frontend – cổng 5173<br/>• Phân cụm & biểu đồ PCA 2D<br/>• Hồ sơ khách & lời khuyên marketing<br/>• Gợi ý cá nhân & so sánh mô hình<br/>• Giỏ hàng demo<br/>• Tra cứu luật FP-Growth"]
     end
 ```
 
-Các script Python chạy **một lần** để chuẩn bị dữ liệu và huấn luyện, toàn bộ kết quả được lưu thành artifacts dạng Parquet, pickle và JSON. Backend nạp các file này một lần khi khởi động để phục vụ các truy vấn tức thời (< 5–20 ms), không phải quét lại hàng chục triệu dòng dữ liệu.
+Các script Python chạy **một lần** để chuẩn bị dữ liệu và huấn luyện, toàn bộ kết quả được lưu thành artifacts dạng Parquet, pickle và JSON. Backend nạp các file này một lần khi khởi động để phục vụ các truy vấn tức thời, không phải quét lại hàng chục triệu dòng dữ liệu.
 
 | Thành phần | Công nghệ | Vai trò trong hệ thống |
 |---|---|---|
@@ -197,7 +198,7 @@ Nhằm phục vụ bài toán phân tích giỏ hàng (Market Basket Analysis), 
    - **Support ($A \rightarrow B$):** Tỷ lệ phần trăm giỏ hàng chứa cả $A$ và $B$.
    - **Confidence ($A \rightarrow B$):** Xác suất khách mua thêm $B$ khi đã chọn $A$: $P(B|A) = \frac{\text{Support}(A \cup B)}{\text{Support}(A)}$.
    - **Lift ($A \rightarrow B$):** Mức độ tăng khả năng mua $B$ khi có $A$ so với xác suất mua $B$ ngẫu nhiên: $\text{Lift} = \frac{P(B|A)}{P(B)}$. Nếu $\text{Lift} > 1$, việc mua $A$ kích thích mạnh việc mua $B$.
-4. **Kết quả:** Khai phá thành công **261 luật kết hợp thời trang đạt chuẩn**. Điển hình là các bộ trang phục đi liền nhau: áo bikini đi kèm quần bơi (Lift lên tới 1.372x, Confidence 84,4%), áo lót đi kèm quần lót cùng bộ, áo blazer đi kèm quần âu công sở.
+4. **Kết quả:** Khai phá thành công **261 luật kết hợp thời trang đạt chuẩn**. Điển hình là các bộ trang phục đi liền nhau: áo bikini đi kèm quần bơi (Lift lên tới 1.372,8 lần, Confidence 84,4%), áo lót đi kèm quần lót cùng bộ, áo blazer đi kèm quần âu công sở.
 
 ### 5.4. Cơ chế giải thích gợi ý (Explainable AI - XAI)
 
@@ -233,6 +234,31 @@ Trong đó:
 - $\text{Score}_{\text{Content}}(j | C) = \vec{v}_{\text{tfidf}}(j) \cdot \left(\frac{1}{|C|} \sum_{c \in C} \vec{v}_{\text{tfidf}}(c)\right)$
 - $\text{Boost}_{\text{FP-Growth}}(j | C)$: Nếu có luật $c \rightarrow j$ trong giỏ, cộng thưởng trực tiếp theo Confidence và Lift của luật đó.
 - Tự động loại trừ tất cả các sản phẩm đã nằm trong giỏ hàng ($j \notin C$).
+
+### 5.6. Lời khuyên marketing cho từng khách hàng
+
+Phân cụm cho biết khách thuộc nhóm nào, nhưng người làm marketing cần biết **nên làm gì tiếp theo với khách đó**. Trên trang hồ sơ khách hàng, hệ thống hiển thị ô *"Lời khuyên marketing cho khách này"*, sinh theo quy tắc nghiệp vụ (rule-based) qua 2 tầng:
+
+**Tầng 1 – Kịch bản theo nhóm RFM.** Mỗi nhóm có một kịch bản gồm mục tiêu, hành động, kênh liên lạc và ưu đãi:
+
+| Nhóm | Mục tiêu | Hành động chính | Kênh | Ưu đãi gợi ý |
+|---|---|---|---|---|
+| **Khách VIP** | Giữ chân, tăng gắn bó | Thành viên hạng cao, mua sớm bộ sưu tập mới, gợi ý sản phẩm cao cấp (up-sell) | Email cá nhân hóa, thông báo app | Quà tri ân, điểm thưởng nhân đôi (tránh mã giảm giá đại trà) |
+| **Khách trung thành** | Tăng giá trị đơn, đưa lên VIP | Gợi ý mua kèm từ luật FP-Growth (cross-sell), ưu đãi theo ngưỡng đơn | Email hàng tuần, thông báo app | Tích điểm, giảm giá khi đạt ngưỡng |
+| **Khách mới** | Khuyến khích mua lần 2 | Email chào mừng, giới thiệu hàng bán chạy trong nhóm (Cluster Popularity) | Email, SMS nhắc mã sắp hết hạn | Giảm 10–15% cho đơn thứ 2, hạn 7–14 ngày |
+| **Khách có nguy cơ rời bỏ** | Kéo khách quay lại | Chiến dịch "Chúng tôi nhớ bạn", giới thiệu hàng mới cùng loại món đã mua, khảo sát lý do | Email win-back, quảng cáo nhắm lại | Mã giảm giá 15–20%, có hạn dùng |
+
+**Tầng 2 – Nhận xét riêng theo RFM của khách**, so với trung vị toàn bộ khách (Recency = 73 ngày, Frequency = 2 đơn):
+
+| Điều kiện | Nhận xét hiển thị |
+|---|---|
+| Recency $\le$ 14 ngày | Vừa mua gần đây – thời điểm tốt để gợi ý sản phẩm mua kèm |
+| Recency > 146 ngày (gấp đôi trung vị) | Đã lâu chưa quay lại – nên ưu tiên liên hệ sớm |
+| 73 < Recency $\le$ 146 ngày | Lâu hơn mức mua thông thường |
+| Frequency $\ge$ 10 đơn | Khách rất trung thành – đáng đầu tư chăm sóc riêng |
+| Frequency = 1 đơn | Chưa đủ lịch sử – gợi ý nên dựa vào sản phẩm phổ biến |
+
+Nhờ tầng 2, hai khách cùng nhóm vẫn nhận lời khuyên khác nhau. Ví dụ: một khách "Nguy cơ rời bỏ" đã 300 ngày chưa mua sẽ được đánh dấu cần liên hệ gấp, còn khách cùng nhóm mới vắng 80 ngày thì không. Thành phần này nằm ở `frontend/src/components/CustomerAdvice.jsx`, dùng trực tiếp dữ liệu hồ sơ khách từ API `/customers/{customer_id}`.
 
 ---
 
@@ -306,8 +332,8 @@ Bảng theo dõi tiến độ các hạng mục phát triển của đồ án:
 | 1 | **Giải thích gợi ý (XAI)** | **Đã hoàn thành** | Tích hợp bộ máy giải thích đa tầng trong `backend/app/services.py` và hiển thị trên từng thẻ `ProductCard.jsx` với các lý do tường minh (*"Vì bạn đã mua món A"*, *"Cùng phong cách thời trang với món B"*, *"Thường mua cùng món C"*...). |
 | 2 | **Luật kết hợp (FP-Growth)** | **Đã hoàn thành** | Xây dựng module `backend/algorithms/association.py` khai phá 261 luật kết hợp bằng thuật toán FP-Growth (`mlxtend`), cung cấp 2 API endpoints (`/association-rules`, `/products/{stockcode}/bought-together`), trang tra cứu riêng `AssociationRules.jsx` và popup `BoughtTogetherModal.jsx`. |
 | 3 | **Giỏ hàng Demo thời gian thực** | **Đã hoàn thành** | Xây dựng trang `CartDemo.jsx` kết nối endpoint `POST /recommend/cart`, tự động cập nhật danh sách gợi ý theo từng thao tác thêm/bớt sản phẩm trong giỏ hàng (kết hợp Item-CF session vector + TF-IDF + FP-Growth boost). |
-| 4 | **Chân dung & chiến dịch tự động** | *Đang phát triển* | Ứng dụng quy tắc nghiệp vụ kết hợp mô hình ngôn ngữ lớn (LLM) để tự động sinh văn bản mô tả chân dung khách hàng chi tiết và soạn thảo nội dung email marketing theo từng nhóm. |
-| 5 | **Gợi ý theo từng phân khúc** | *Đang phát triển* | Huấn luyện và tinh chỉnh bộ trọng số Hybrid riêng cho từng cụm RFM (ví dụ: nhóm VIP ưu tiên độ tương đồng sản phẩm cao cấp, nhóm Mới ưu tiên sản phẩm thịnh hành). |
-| 6 | **Hoàn thiện giao diện (UI/UX)** | **Đã hoàn thành** | Nâng cấp toàn diện giao diện Dark Obsidian cao cấp, bổ sung thanh độ phù hợp %, nút thêm nhanh giỏ hàng, huy hiệu đếm giỏ hàng trên Navbar, hiệu ứng chuyển động và tối ưu responsive trên mọi kích thước màn hình. |
+| 4 | **Chân dung & chiến dịch tự động** | **Hoàn thành một phần** | **Đã làm:** lời khuyên marketing theo quy tắc nghiệp vụ cho từng khách trên trang hồ sơ (`CustomerAdvice.jsx`, mục 5.6). **Chưa làm:** dùng mô hình ngôn ngữ lớn (LLM) để tự sinh mô tả chân dung chi tiết và soạn nội dung email marketing. |
+| 5 | **Gợi ý theo từng phân khúc** | *Chưa thực hiện* | Huấn luyện và tinh chỉnh bộ trọng số Hybrid riêng cho từng cụm RFM (ví dụ: nhóm VIP ưu tiên độ tương đồng sản phẩm cao cấp, nhóm Mới ưu tiên sản phẩm thịnh hành). |
+| 6 | **Hoàn thiện giao diện (UI/UX)** | **Đã hoàn thành** | Nâng cấp toàn diện giao diện Dark Obsidian cao cấp, bổ sung thanh độ phù hợp %, nút thêm nhanh giỏ hàng, huy hiệu đếm giỏ hàng trên Navbar, hiệu ứng chuyển động; ô lời khuyên marketing trên trang hồ sơ khách. |
 
 Các hướng mở rộng dài hạn: Phân cụm kết hợp thông tin nhân khẩu học (độ tuổi, câu lạc bộ thành viên, kênh mua), dự đoán nguy cơ rời bỏ (Customer Churn Prediction), ứng dụng mô hình nhúng hình ảnh CLIP trên bộ ảnh thật của H&M và mở rộng quy mô pipeline lên cụm máy tính phân tán với PySpark.
