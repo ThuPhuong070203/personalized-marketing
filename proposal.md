@@ -70,7 +70,7 @@ flowchart TD
     subgraph DataPipeline ["1. Pipeline dữ liệu lớn"]
         A[("Kaggle CSV ~4 GB")] --> B["download_hm.py"]
         B --> C["process.py<br/>CSV → Parquet, làm sạch,<br/>chia Train/Test, tính RFM"]
-        C --> D["fetch_images.py<br/>Ảnh top 15.000 sản phẩm"]
+        C --> D["fetch_images.py<br/>Ảnh top 15.000 sản phẩm<br/>(14.978 ảnh, 84,3% lượt mua)"]
     end
 
     subgraph Modeling ["2. Huấn luyện & khai phá"]
@@ -318,7 +318,7 @@ Một số luật tiêu biểu khai phá được:
 - Dữ liệu giá đã được chuẩn hóa bởi H&M, do đó Monetary phản ánh mức chi tiêu tương đối, không phải doanh thu tiền tệ tuyệt đối.
 - Thiếu mã hóa đơn giao dịch chính thức; việc gom đơn theo cặp `(khách, ngày)` có thể gộp nhiều lần thanh toán trong cùng một ngày thành một đơn.
 - Giới hạn mô hình gợi ý ở 10.000 sản phẩm phổ biến và 50.000 khách để đảm bảo chạy mượt trên laptop cá nhân (16 GB RAM).
-- Chỉ có ảnh của 15.000 sản phẩm bán chạy nhất (chiếm 84,3% tổng lượt mua); các sản phẩm còn lại sử dụng ảnh placeholder.
+- Chỉ lưu ảnh cho top 15.000 sản phẩm bán chạy nhất (14.978 ảnh, chiếm 84,3% tổng lượt mua và toàn bộ 10.000 sản phẩm mà mô hình gợi ý); các sản phẩm còn lại dùng ảnh placeholder.
 - Biến đổi `log1p` áp dụng cho cả 3 chỉ số RFM, trong khi Recency vốn có phân bố tương đối đồng đều.
 
 ---
