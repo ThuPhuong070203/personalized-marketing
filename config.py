@@ -104,7 +104,7 @@ EVAL_SAMPLE_CUSTOMERS: int = 10_000
 # THAM SỐ ẢNH SẢN PHẨM
 # ---------------------------------------------------------
 # Ảnh thật của H&M: chỉ tải ảnh của N sản phẩm bán chạy nhất (bộ đầy đủ ~30 GB)
-TOP_N_IMAGES: int = 5_000
+TOP_N_IMAGES: int = 10_000
 IMAGE_SIZE: tuple = (400, 400)
 
 # ---------------------------------------------------------
