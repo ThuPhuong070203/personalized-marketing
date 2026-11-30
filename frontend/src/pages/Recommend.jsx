@@ -30,7 +30,7 @@ const MODEL_OPTIONS = [
 
 export default function Recommend({ onAddToCart, cart = [] }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialCid = searchParams.get('customer_id') || '524769';
+  const initialCid = searchParams.get('customer_id') || '468225';
 
   const [customerId, setCustomerId] = useState(initialCid);
   const [topK, setTopK] = useState(10);
@@ -53,11 +53,12 @@ export default function Recommend({ onAddToCart, cart = [] }) {
   };
 
   // Danh sách khách hàng mẫu đại diện cho đủ 4 cụm + cold-start
+  // (4 khách đầu đều có trong mô hình gợi ý cá nhân hóa – lấy từ dòng "Khách mẫu gợi ý cho demo" khi backend khởi động)
   const sampleCustomers = [
-    { id: 524769, label: 'Khách #524769', tag: 'Khách VIP', badgeClass: 'badge-vip' },
-    { id: 39187, label: 'Khách #39187', tag: 'Trung thành', badgeClass: 'badge-loyal' },
-    { id: 359243, label: 'Khách #359243', tag: 'Khách mới', badgeClass: 'badge-new' },
-    { id: 342461, label: 'Khách #342461', tag: 'Nguy cơ rời bỏ', badgeClass: 'badge-risk' },
+    { id: 468225, label: 'Khách #468225', tag: 'Khách VIP', badgeClass: 'badge-vip' },
+    { id: 517630, label: 'Khách #517630', tag: 'Trung thành', badgeClass: 'badge-loyal' },
+    { id: 115272, label: 'Khách #115272', tag: 'Khách mới', badgeClass: 'badge-new' },
+    { id: 52987, label: 'Khách #52987', tag: 'Nguy cơ rời bỏ', badgeClass: 'badge-risk' },
     { id: 9999999, label: 'Khách #9999999', tag: 'Cold-Start', badgeClass: 'badge-neutral' },
   ];
 
