@@ -25,31 +25,44 @@ import config
 FILES = ["articles.csv", "customers.csv", "transactions_train.csv"]
 
 
+def unzip_in_place(p: Path, out_dir: Path) -> None:
+    """Giải nén file p (dù đuôi là .csv hay .zip) vào out_dir rồi xóa file nén."""
+    tmp = p.with_name(p.name + ".tmpzip")
+    p.rename(tmp)
+    with zipfile.ZipFile(tmp) as z:
+        z.extractall(out_dir)
+    tmp.unlink()
+
+
 def main():
     out_dir = config.HM_RAW_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
 
     for name in FILES:
         target = out_dir / name
+
+        # File đã có nhưng thật ra là file nén (Kaggle hay trả về như vậy) -> giải nén
+        if target.exists() and zipfile.is_zipfile(target):
+            print(f"{name} đang ở dạng nén (zip) -> giải nén ...")
+            unzip_in_place(target, out_dir)
+
         if target.exists():
-            print(f"Đã có {name} -> bỏ qua")
+            print(f"Đã có {name} ({target.stat().st_size / 1e6:,.0f} MB) -> bỏ qua")
             continue
 
         print(f"Đang tải {name} ...")
         p = Path(kagglehub.competition_download(config.KAGGLE_COMPETITION, path=name, output_dir=str(out_dir)))
 
-        # Kaggle có thể trả về file .zip (với file lớn) -> tự giải nén
-        if p.suffix.lower() == ".zip":
-            print(f"  Giải nén {p.name} ...")
-            with zipfile.ZipFile(p) as z:
-                z.extractall(out_dir)
-            p.unlink()
+        # Kiểm tra theo NỘI DUNG file (chữ ký "PK"), không chỉ theo đuôi tên
+        if p.exists() and zipfile.is_zipfile(p):
+            print(f"  File tải về là file nén, đang giải nén {p.name} ...")
+            unzip_in_place(p, out_dir)
+
         # Nếu file nằm trong thư mục con thì đưa ra đúng chỗ
         if not target.exists():
             found = list(out_dir.rglob(name))
             if found:
                 shutil.move(str(found[0]), str(target))
-
         if target.exists():
             print(f"  -> {target} ({target.stat().st_size / 1e6:,.0f} MB)")
         else:
