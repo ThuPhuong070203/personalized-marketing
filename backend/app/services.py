@@ -440,16 +440,27 @@ class ModelService:
         top_k = max(1, min(50, top_k))
         r = self._get_customer_row(customer_id)
 
-        # Cold-start: khách không có trong tập huấn luyện
-        cold_start = r is None
+        # Cold-start gồm 2 trường hợp:
+        #  (1) khách không có trong tập huấn luyện (không có nhóm RFM);
+        #  (2) khách có nhóm RFM nhưng nằm ngoài mẫu khách dùng để huấn luyện mô hình gợi ý
+        #      (MAX_CUSTOMERS_RECSYS) -> mọi mô hình đều không biết khách này.
+        # Cả hai trường hợp đều gợi ý theo Popularity và đánh dấu cold_start = True để giao diện báo rõ.
+        out_of_sample = (
+            r is not None
+            and bool(self.recsys_customers)
+            and int(customer_id) not in self.recsys_customers
+        )
+        cold_start = r is None or out_of_sample
         cluster_info = None
         recent_purchases = []
+
+        if r is not None:
+            cluster_info = {"id": int(r["cluster"]), "name": str(r["cluster_name"])}
 
         if cold_start:
             model = self.recommenders.get("popularity")
             raw_recs = model.recommend(customer_id, k=top_k) if model else []
         else:
-            cluster_info = {"id": int(r["cluster"]), "name": str(r["cluster_name"])}
             model = self.recommenders.get(model_name) or self.recommenders.get("popularity")
             raw_recs = model.recommend(int(customer_id), k=top_k, exclude_seen=config.EXCLUDE_SEEN) if model else []
             recent_purchases = self._recent_purchases(customer_id)
@@ -463,7 +474,7 @@ class ModelService:
             reason, r_type, related_sc = self._explain_recommendation(
                 customer_id=customer_id,
                 target_stockcode=sc_str,
-                model_name=model_name,
+                model_name="popularity" if cold_start else model_name,
                 cluster_name=cluster_name,
                 recent_purchases=recent_purchases
             )

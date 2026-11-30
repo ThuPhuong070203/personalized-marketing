@@ -310,7 +310,9 @@ export default function Recommend({ onAddToCart, cart = [] }) {
                 </div>
                 <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                   {resultsA.cold_start
-                    ? 'Chưa từng mua hàng trong tập Train (Cold-Start) -> Tự động chuyển tiếp sang sản phẩm phổ biến toàn cầu (Popularity).'
+                    ? resultsA.cluster
+                      ? `Thuộc phân khúc: ${resultsA.cluster.name}, nhưng nằm ngoài mẫu 50.000 khách dùng để huấn luyện mô hình gợi ý -> Tự động gợi ý theo sản phẩm phổ biến (Popularity), giống khách mới. Chọn khách mẫu bên trên để xem gợi ý cá nhân hóa.`
+                      : 'Chưa từng mua hàng trong tập Train (Cold-Start) -> Tự động chuyển tiếp sang sản phẩm phổ biến toàn cầu (Popularity).'
                     : `Thuộc phân khúc: ${resultsA.cluster?.name}. Các mô hình khai phá hành vi mua sắm để sinh điểm tương thích.`}
                 </p>
               </div>
