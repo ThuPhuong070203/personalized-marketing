@@ -584,6 +584,42 @@ class ModelService:
                         if len(fbt_items) >= top_k:
                             break
 
+        # Sản phẩm ngoài 10.000 món của mô hình (không có luật lẫn Item-CF):
+        # bổ sung các sản phẩm bán chạy nhất CÙNG LOẠI để vẫn có gợi ý phối đồ.
+        if len(fbt_items) < top_k and prod:
+            p_type = prod.get("product_type")
+            if p_type and p_type != "Thời trang":
+                if not hasattr(self, "_top_by_type"):
+                    self._top_by_type = {}
+                    ranked = sorted(
+                        self.products_dict.items(),
+                        key=lambda kv: int(kv[1].get("n_purchases", 0) or 0),
+                        reverse=True,
+                    )
+                    for code, info in ranked:
+                        lst = self._top_by_type.setdefault(info.get("product_type_name", ""), [])
+                        if len(lst) < 30:
+                            lst.append(code)
+                seen_codes = {item["stockcode"] for item in fbt_items}
+                seen_codes.add(sc)
+                for cand_sc in self._top_by_type.get(p_type, []):
+                    if cand_sc in seen_codes:
+                        continue
+                    info = self.products_dict.get(cand_sc, {})
+                    fbt_items.append({
+                        "stockcode": cand_sc,
+                        "description": info.get("description", cand_sc),
+                        "image": info.get("image_path") or PLACEHOLDER,
+                        "product_type": p_type,
+                        "confidence": 0.0,
+                        "lift": 0.0,
+                        "support": 0.0,
+                        "reason": f"Cùng loại {p_type}, bán chạy nhất (chưa có luật kết hợp riêng)"
+                    })
+                    seen_codes.add(cand_sc)
+                    if len(fbt_items) >= top_k:
+                        break
+
         return {
             "stockcode": sc,
             "product": prod,

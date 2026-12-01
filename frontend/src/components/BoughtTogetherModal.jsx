@@ -113,14 +113,16 @@ export default function BoughtTogetherModal({
                           }}
                         />
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '2px' }}>
-                            <span className="badge badge-new" style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem' }}>
-                              Lift {item.lift}x
-                            </span>
-                            <span className="badge badge-loyal" style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem' }}>
-                              Độ tin cậy {(item.confidence * 100).toFixed(0)}%
-                            </span>
-                          </div>
+                          {item.lift > 0 && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '2px' }}>
+                              <span className="badge badge-new" style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem' }}>
+                                Lift {item.lift}x
+                              </span>
+                              <span className="badge badge-loyal" style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem' }}>
+                                Độ tin cậy {(item.confidence * 100).toFixed(0)}%
+                              </span>
+                            </div>
+                          )}
                           <h5 className="product-title" style={{ fontSize: '0.88rem', margin: '3px 0' }} title={item.description}>
                             {item.description}
                           </h5>
@@ -162,4 +164,3 @@ export default function BoughtTogetherModal({
     </div>
   );
 }
-
