@@ -514,8 +514,17 @@ class ModelService:
             if r["confidence"] < min_confidence or r["lift"] < min_lift:
                 continue
             if search_lower:
-                match_ant = search_lower in r["antecedent_description"].lower() or search_lower in r["antecedent_stockcode"]
-                match_con = search_lower in r["consequent_description"].lower() or search_lower in r["consequent_stockcode"]
+                # Tìm theo tên sản phẩm, mã sản phẩm hoặc loại sản phẩm (vd: "bikini" khớp "Bikini top")
+                match_ant = (
+                    search_lower in str(r.get("antecedent_description", "")).lower()
+                    or search_lower in str(r.get("antecedent_stockcode", ""))
+                    or search_lower in str(r.get("antecedent_type", "")).lower()
+                )
+                match_con = (
+                    search_lower in str(r.get("consequent_description", "")).lower()
+                    or search_lower in str(r.get("consequent_stockcode", ""))
+                    or search_lower in str(r.get("consequent_type", "")).lower()
+                )
                 if not (match_ant or match_con):
                     continue
             filtered.append(r)

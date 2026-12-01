@@ -59,6 +59,7 @@ export default function CartDemo({ cart = [], onAddToCart, onRemoveFromCart, onC
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [searchMsg, setSearchMsg] = useState('');
 
   // Modal mua cùng
   const [modalStockcode, setModalStockcode] = useState(null);
@@ -97,37 +98,55 @@ export default function CartDemo({ cart = [], onAddToCart, onRemoveFromCart, onC
     };
   }, [JSON.stringify(cartStockcodes)]);
 
-  // Tìm kiếm sản phẩm để thêm vào giỏ
+  // Tìm kiếm sản phẩm để thêm vào giỏ:
+  // - Nhập mã sản phẩm (chuỗi số): tra trực tiếp sản phẩm đó (mọi sản phẩm đều tìm được).
+  // - Nhập tên / loại sản phẩm: tìm trong các sản phẩm có luật kết hợp FP-Growth.
   const handleSearch = async (e) => {
     e.preventDefault();
-    if (!searchQuery.trim()) return;
+    const q = searchQuery.trim();
+    if (!q) return;
     try {
       setSearching(true);
-      // Tìm qua danh sách sản phẩm hoặc luật kết hợp
-      const res = await api.getAssociationRules({ search: searchQuery, limit: 6 });
+      setSearchMsg('');
       const found = [];
       const seen = new Set();
+      const push = (stockcode, description, image) => {
+        const sc = String(stockcode);
+        if (!seen.has(sc)) {
+          found.push({ stockcode: sc, description, image });
+          seen.add(sc);
+        }
+      };
+
+      // 1. Tra theo mã sản phẩm (cho phép thiếu số 0 ở đầu, vd 673677002)
+      if (/^\d{6,10}$/.test(q)) {
+        const code = q.padStart(10, '0');
+        try {
+          const p = await api.getProduct(code);
+          if (p && p.stockcode) push(p.stockcode, p.description, p.image);
+        } catch (err) {
+          /* không có sản phẩm mã này */
+        }
+      }
+
+      // 2. Tìm theo tên / loại sản phẩm trong luật kết hợp
+      const res = await api.getAssociationRules({ search: q, limit: 6 });
       (res.rules || []).forEach((r) => {
-        if (!seen.has(r.antecedent_stockcode)) {
-          found.push({
-            stockcode: r.antecedent_stockcode,
-            description: r.antecedent_description,
-            image: r.antecedent_image,
-          });
-          seen.add(r.antecedent_stockcode);
-        }
-        if (!seen.has(r.consequent_stockcode)) {
-          found.push({
-            stockcode: r.consequent_stockcode,
-            description: r.consequent_description,
-            image: r.consequent_image,
-          });
-          seen.add(r.consequent_stockcode);
-        }
+        push(r.antecedent_stockcode, r.antecedent_description, r.antecedent_image);
+        push(r.consequent_stockcode, r.consequent_description, r.consequent_image);
       });
+
       setSearchResults(found);
+      if (found.length === 0) {
+        setSearchMsg(
+          /^\d+$/.test(q)
+            ? 'Không có sản phẩm với mã này.'
+            : 'Không tìm thấy. Tìm theo tên chỉ áp dụng cho sản phẩm có luật kết hợp; hãy thử nhập mã sản phẩm 10 số.'
+        );
+      }
     } catch (err) {
       console.error(err);
+      setSearchMsg('Lỗi khi tìm kiếm, kiểm tra backend đã chạy chưa.');
     } finally {
       setSearching(false);
     }
@@ -311,12 +330,19 @@ export default function CartDemo({ cart = [], onAddToCart, onRemoveFromCart, onC
                   type="text"
                   className="input-field"
                   style={{ fontSize: '0.88rem', padding: '0.7rem 1rem 0.7rem 2.6rem' }}
-                  placeholder="Nhập tên hoặc mã sản phẩm..."
+                  placeholder="Nhập mã (vd 0673677002) hoặc tên, rồi Enter"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
             </form>
+
+            {searching && (
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', marginTop: '0.5rem' }}>Đang tìm...</div>
+            )}
+            {!searching && searchMsg && (
+              <div style={{ fontSize: '0.78rem', color: '#fda4af', marginTop: '0.5rem' }}>{searchMsg}</div>
+            )}
 
             {/* Kết quả tìm kiếm nhanh */}
             {searchResults.length > 0 && (
@@ -428,4 +454,3 @@ export default function CartDemo({ cart = [], onAddToCart, onRemoveFromCart, onC
     </div>
   );
 }
-
