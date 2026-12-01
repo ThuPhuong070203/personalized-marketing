@@ -28,7 +28,7 @@ export default function AssociationRules({ onAddToCart, cartItems = [] }) {
   // Bộ lọc
   const [search, setSearch] = useState('');
   const [minConfidence, setMinConfidence] = useState(0.0);
-  const [minLift, setMinLift] = useState(2.0);
+  const [minLift, setMinLift] = useState(0); // hiện đủ 247 luật (FP-Growth đã lọc lift ≥ 1,8)
   const [sortBy, setSortBy] = useState('lift');
   const [page, setPage] = useState(0);
   const pageSize = 20;
@@ -96,7 +96,7 @@ export default function AssociationRules({ onAddToCart, cartItems = [] }) {
         </div>
         <h1 className="page-title">Luật Kết Hợp Sản Phẩm (FP-Growth)</h1>
         <p className="page-desc">
-          Khai phá các mô hình hành vi mua sắm đồng thời từ hàng triệu giao dịch thực tế. 
+          Khai phá các mô hình hành vi mua sắm đồng thời từ hàng triệu giao dịch thực tế.
           Khám phá những món đồ thời trang khách hàng có xu hướng mua kèm nhau với độ tin cậy và độ tăng vọt (Lift) cao.
         </p>
       </div>
@@ -142,7 +142,7 @@ export default function AssociationRules({ onAddToCart, cartItems = [] }) {
           </div>
           <div className="stat-info">
             <span className="stat-label">Sản Phẩm Có Mua Kèm</span>
-            <span className="stat-value">{summary?.total_items_with_bought_together || '235+'}</span>
+            <span className="stat-value">{summary?.total_items_with_bought_together || '—'}</span>
             <span className="stat-desc">Có luật kết hợp liên kết</span>
           </div>
         </div>
@@ -162,7 +162,7 @@ export default function AssociationRules({ onAddToCart, cartItems = [] }) {
                 <input
                   type="text"
                   className="input-field"
-                  placeholder="Ví dụ: bikini, top, trouser, blouse, 0854261002..."
+                  placeholder="Ví dụ: bikini, swimwear, trouser, blazer, 0854261002..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -224,7 +224,7 @@ export default function AssociationRules({ onAddToCart, cartItems = [] }) {
         {/* Gợi ý tìm kiếm nhanh */}
         <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border-card)', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '0.825rem', color: 'var(--text-dim)', fontWeight: 600 }}>Cặp phối đồ nổi bật:</span>
-          {['bikini', 'top', 'brief', 'trouser', 'dress'].map((kw) => (
+          {['bikini', 'top', 'brief', 'trouser', 'blazer'].map((kw) => (
             <button
               key={kw}
               type="button"
@@ -417,4 +417,3 @@ export default function AssociationRules({ onAddToCart, cartItems = [] }) {
     </div>
   );
 }
-

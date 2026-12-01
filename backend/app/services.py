@@ -575,9 +575,10 @@ class ModelService:
                                 "description": info.get("description", cand_sc),
                                 "image": info.get("image_path") or PLACEHOLDER,
                                 "product_type": info.get("product_type_name", "Thời trang"),
-                                "confidence": round(float(sim_scores[cand_idx]), 4),
-                                "lift": round(float(sim_scores[cand_idx] * 10), 2),
-                                "support": 0.001,
+                                # Không phải luật kết hợp -> không có Lift/Confidence thật (giao diện ẩn nhãn khi lift = 0)
+                                "confidence": 0.0,
+                                "lift": 0.0,
+                                "support": 0.0,
                                 "reason": f"Phong cách tương đồng (Lọc cộng tác {(sim_scores[cand_idx]*100):.0f}%)"
                             })
                             seen_codes.add(cand_sc)
