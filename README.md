@@ -5,10 +5,10 @@ Hệ thống Web Demo cho bài toán **Personalized Marketing** trên bộ dữ 
 - **Phân cụm khách hàng:** RFM + K-Means (K=4), trực quan hóa PCA 2D và gợi ý chiến dịch tương ứng từng phân khúc.
 - **Gợi ý sản phẩm cá nhân hóa:** 6 thuật toán đối sánh (Popularity, Cluster-Pop, Item-CF, ALS, Content-Based, Hybrid Recommender).
 - **Cơ chế giải thích gợi ý (Explainable AI):** Mỗi sản phẩm gợi ý đều kèm lý do tường minh (*"Vì bạn đã mua món A"*, *"Cùng phong cách thời trang với món B"*, *"Thường mua cùng món C"*...).
-- **Khai phá luật kết hợp (FP-Growth):** Tìm các mối liên hệ giữa sản phẩm thường xuất hiện cùng nhau (Market Basket Analysis), sử dụng Support, Confidence và Lift; hỗ trợ chức năng *"Thường được mua cùng"* (Frequently Bought Together). Số lượng luật hiển thị phụ thuộc vào kết quả huấn luyện và ngưỡng lọc.
+- **Khai phá luật kết hợp (FP-Growth):** Tìm các mối liên hệ giữa sản phẩm thường xuất hiện cùng nhau (Market Basket Analysis), sử dụng Support, Confidence và Lift; hỗ trợ chức năng *"Thường được mua cùng"* (Frequently Bought Together). Lần huấn luyện hiện tại khai phá được 247 luật.
 - **Giỏ hàng Demo:** Mô phỏng thêm/bớt sản phẩm trong giỏ và cập nhật danh sách gợi ý theo nội dung giỏ hàng.
 
-📄 Chi tiết về bài toán, phương pháp, phạm vi và định hướng dự án: xem **[proposal.md](proposal.md)**. Các số liệu thực nghiệm trong báo cáo cần đối chiếu với artifacts được tạo từ lần chạy pipeline tương ứng.
+📄 Chi tiết về bài toán, phương pháp, phạm vi và định hướng dự án: xem **[proposal.md](proposal.md)**.
 
 > 📚 **Tài liệu bổ sung đã hoàn thiện:**
 > - [Kiến trúc hệ thống](docs/system_architecture.md)
@@ -31,7 +31,7 @@ Hệ thống Web Demo cho bài toán **Personalized Marketing** trên bộ dữ 
 | Ổ đĩa trống | ≥ 10 GB | 3 file CSV ~4 GB + bản Parquet + dữ liệu sau xử lý |
 | Docker | – | Tùy chọn, nếu muốn chạy bằng Docker Compose |
 
-Dữ liệu CSV gốc và dữ liệu đã xử lý không được đảm bảo có sẵn trong repo Git. Người dùng cần tải dữ liệu và chạy pipeline nếu muốn dựng lại dự án từ đầu. Riêng **ảnh sản phẩm đã có sẵn trong repo** (`data/images/`): ảnh của top 15.000 sản phẩm bán chạy nhất (14.978 ảnh, chiếm 84,3% lượt mua), không cần tải lại.
+Dữ liệu CSV gốc, dữ liệu đã xử lý và mô hình đã huấn luyện không nằm trong repo Git (vì quá nặng) mà được để trên **Google Drive** (xem mục 3, Bước 0). Riêng **ảnh sản phẩm đã có sẵn trong repo** (`data/images/`): ảnh của top 15.000 sản phẩm bán chạy nhất (14.978 ảnh, chiếm 84,3% lượt mua), không cần tải lại.
 
 ---
 
@@ -92,7 +92,22 @@ personalized-marketing/
 
 ## 3. Khởi động nhanh hệ thống
 
-Nếu máy đã có dữ liệu cần thiết trong `data/` và các file mô hình/kết quả huấn luyện trong `backend/models/`, có thể chạy nhanh hệ thống mà không cần thực hiện lại toàn bộ pipeline.
+Cách nhanh nhất: tải dữ liệu đã xử lý và mô hình đã huấn luyện từ Google Drive rồi chạy web, **không cần huấn luyện lại**.
+
+### 📦 Bước 0 – Tải dữ liệu từ Google Drive
+
+🔗 **Link Drive:** https://drive.google.com/drive/folders/1uKj04LsbwbxTsQiyMpVBnNdh4temOt9y?usp=drive_link
+
+Thư mục `Data` gồm 4 file zip:
+
+| File | Dung lượng | Nội dung | Giải nén vào | Cần cho chạy nhanh? |
+|---|---|---|---|---|
+| `1_DuLieuGoc_HM.zip` | ~676 MB | 3 file CSV gốc của H&M | `data/raw/hm/` | Không (chỉ cần khi huấn luyện lại) |
+| `2_DuLieuDaXuLy.zip` | ~535 MB | Dữ liệu đã làm sạch, train/test, RFM (Parquet) | `data/processed/` | **Có** |
+| `3_MoHinhDaHuanLuyen.zip` | ~129 MB | Mô hình và kết quả huấn luyện (pkl, parquet, json) | `backend/models/` | **Có** |
+| `4_AnhSanPham.zip` | ~159 MB | Ảnh 14.978 sản phẩm (bản dự phòng) | `data/images/` | Không (ảnh đã có sẵn trong repo) |
+
+Sau khi giải nén, kiểm tra lại cấu trúc: các file phải nằm **trực tiếp** trong đúng thư mục trên (ví dụ `backend/models/metrics.json`), không bị lồng thêm một thư mục con.
 
 ### 🚀 Cách 1: Khởi động 1-click (Windows)
 
@@ -198,9 +213,13 @@ Pipeline thực hiện phân cụm RFM + K-Means, huấn luyện các mô hình 
 | **Phân Cụm** | `/` | Trực quan hóa 4 nhóm khách hàng (VIP, Trung thành, Mới, Nguy cơ rời bỏ), tỷ lệ %, biểu đồ phân tán PCA 2D và top sản phẩm bán chạy theo từng cụm |
 | **Khách Hàng** | `/customers` | Tra cứu hồ sơ khách hàng theo ID, xem chi tiết các chỉ số R-F-M, 10 giao dịch mua gần nhất, thêm nhanh sản phẩm vào giỏ hàng demo |
 | **Gợi Ý Cá Nhân** | `/recommend` | Thử nghiệm 6 thuật toán gợi ý (Hybrid, ALS, Item-CF, Content, Cluster-Pop, Popularity), so sánh 2 mô hình song song (A/B), kèm **lý do gợi ý trực quan** (*"Vì bạn đã mua món A"*, *"Cùng phong cách thời trang với B"*...) |
-| **Giỏ Hàng Demo** | `/cart` | **Session-based Recommender:** Thêm/bớt sản phẩm trong giỏ hàng, hệ thống tự động tính toán lại ma trận tương tác và cập nhật danh sách gợi ý thời gian thực kèm lý do đối sánh theo giỏ |
+| **Giỏ Hàng Demo** | `/cart` | **Session-based Recommender:** Thêm/bớt sản phẩm trong giỏ, hệ thống tính lại điểm gợi ý ngay lập tức (kết hợp Item-CF, Content-Based và luật FP-Growth) kèm lý do theo giỏ, không cần huấn luyện lại |
 | **Luật Kết Hợp** | `/association-rules` | **Market Basket Analysis:** Tra cứu các luật kết hợp khai phá bằng FP-Growth, lọc theo Support, Confidence và Lift; xem mối liên hệ sản phẩm dạng $A \rightarrow B$ |
 | **Đánh Giá Mô Hình** | `/metrics` | Bảng so sánh các chỉ số Precision@K, Recall@K, MAP@K, NDCG@K và Coverage@K giữa các mô hình trên tập kiểm thử theo cách chia dữ liệu được cài đặt trong pipeline |
+
+> 💡 Mô hình gợi ý được huấn luyện trên mẫu **50.000 khách hàng**. Khách ngoài mẫu hoặc khách mới sẽ nhận gợi ý theo **Popularity** (giao diện có thông báo).
+>
+> **ID khách hàng gợi ý để thử:** `468225` (VIP) · `517630` (Trung thành) · `115272` (Khách mới) · `52987` (Nguy cơ rời bỏ) · `9999999` (Cold-start)
 
 ---
 

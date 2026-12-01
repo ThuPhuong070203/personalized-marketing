@@ -149,11 +149,11 @@ Cách chia theo trục thời gian phản ánh chính xác bài toán thực t�
 Tính trên **962.288 khách**. Cả 3 chỉ số đều bị lệch phải (right-skewed), đặc biệt là Frequency và Monetary. Do đó, cần biến đổi `log1p` trước khi đưa vào phân cụm K-Means.
 
 **Ma trận tương tác khách $\times$ sản phẩm:** Giới hạn khách có $\ge$ 2 đơn hàng và sản phẩm có $\ge$ 20 lượt mua, chọn **10.000 sản phẩm phổ biến nhất** và **50.000 khách hàng**:
-- Số cặp tương tác (khách, sản phẩm): **653.240**
+- Số cặp tương tác (khách, sản phẩm): **659.400** (49.618 khách × 10.000 sản phẩm)
 - Độ thưa (sparsity): **99,87%** (trung bình một khách mua ~13 trong số 10.000 món)
 - Top 10.000 sản phẩm (~14% danh mục) chiếm tới **74,3% tổng lượt mua** toàn hệ thống.
 
-**Tập kiểm định (`test_truth`):** Lấy mẫu ngẫu nhiên 10.000 khách có trong ma trận và có mua trong 28 ngày test $\rightarrow$ **41.286 cặp** (khách, sản phẩm) thực sự phát sinh để đánh giá chất lượng gợi ý.
+**Tập kiểm định (`test_truth`):** Lấy mẫu ngẫu nhiên 10.000 khách có trong ma trận và có mua trong 28 ngày test $\rightarrow$ **41.738 cặp** (khách, sản phẩm) thực sự phát sinh để đánh giá chất lượng gợi ý.
 
 ---
 
@@ -178,12 +178,12 @@ Kết quả 4 cụm khách hàng:
 
 | # | Mô hình | Nguyên lý hoạt động |
 |---|---|---|
-| 1 | **Popularity** | Gợi ý top sản phẩm bán chạy nhất hệ thống trong thời gian gần nhất. Dùng làm baseline và fallback cho khách mới (cold-start). |
+| 1 | **Popularity** | Gợi ý top sản phẩm có tổng lượt mua cao nhất trong ma trận tương tác. Dùng làm baseline và fallback cho khách mới (cold-start) hoặc khách nằm ngoài mẫu 50.000 khách huấn luyện. |
 | 2 | **Cluster Popularity** | Gợi ý sản phẩm bán chạy nhất trong chính phân khúc RFM của khách hàng. |
 | 3 | **Item-CF** | Lọc cộng tác theo sản phẩm: tính ma trận tương đồng Cosine Similarity giữa các vector hành vi mua sản phẩm ($10.000 \times 10.000$). |
 | 4 | **ALS** | Phân rã ma trận ẩn với Alternating Least Squares (implicit feedback), confidence $c_{ui} = 1 + 40 \times \log(1 + r_{ui})$. |
 | 5 | **Content-Based** | Khai phá nội dung: TF-IDF vectorizer trên tên, nhóm, màu và mô tả chi tiết sản phẩm + Cosine Similarity với vector hồ sơ khách hàng. |
-| 6 | **Hybrid Recommender** | Kết hợp tuyến tính có trọng số sau khi chuẩn hóa Min-Max: $\text{Score} = 0.5 \times \text{ALS} + 0.2 \times \text{Content} + 0.3 \times \text{Cluster-Pop}$. |
+| 6 | **Hybrid Recommender** | Lấy 40 ứng viên tốt nhất từ mỗi mô hình ALS, Content-Based, Cluster-Pop; điểm của từng mô hình được chia cho điểm lớn nhất (đưa về [0, 1]) rồi kết hợp tuyến tính: $\text{Score} = 0.5 \times \text{ALS} + 0.2 \times \text{Content} + 0.3 \times \text{Cluster-Pop}$. |
 
 ### 5.3. Khai phá luật kết hợp (FP-Growth) & "Thường được mua cùng"
 
@@ -198,7 +198,7 @@ Nhằm phục vụ bài toán phân tích giỏ hàng (Market Basket Analysis), 
    - **Support ($A \rightarrow B$):** Tỷ lệ phần trăm giỏ hàng chứa cả $A$ và $B$.
    - **Confidence ($A \rightarrow B$):** Xác suất khách mua thêm $B$ khi đã chọn $A$: $P(B|A) = \frac{\text{Support}(A \cup B)}{\text{Support}(A)}$.
    - **Lift ($A \rightarrow B$):** Mức độ tăng khả năng mua $B$ khi có $A$ so với xác suất mua $B$ ngẫu nhiên: $\text{Lift} = \frac{P(B|A)}{P(B)}$. Nếu $\text{Lift} > 1$, việc mua $A$ kích thích mạnh việc mua $B$.
-4. **Kết quả:** Khai phá thành công **261 luật kết hợp thời trang đạt chuẩn**. Điển hình là các bộ trang phục đi liền nhau: áo bikini đi kèm quần bơi (Lift lên tới 1.372,8 lần, Confidence 84,4%), áo lót đi kèm quần lót cùng bộ, áo blazer đi kèm quần âu công sở.
+4. **Kết quả:** Khai phá được **247 luật kết hợp đạt chuẩn**. Điển hình là các bộ trang phục đi liền nhau: áo bikini đi kèm quần bơi cùng bộ (Lift lên tới 1.310,0 lần, Confidence 84,5%), quần công sở đi kèm blazer, và mua cùng một mẫu nhiều màu.
 
 ### 5.4. Cơ chế giải thích gợi ý (Explainable AI - XAI)
 
@@ -227,12 +227,13 @@ Nhằm phục vụ bài toán phân tích giỏ hàng (Market Basket Analysis), 
 
 Khi khách hàng duyệt web và thêm/bớt sản phẩm trong giỏ hàng, hệ thống không bắt buộc phải chờ đến phiên đăng nhập sau mới cập nhật sở thích. Endpoint `POST /recommend/cart` tính toán gợi ý thời gian thực dựa trên trạng thái giỏ hàng hiện tại $C = \{c_1, c_2, \dots, c_m\}$:
 
-$$\text{Score}(j) = 0.5 \times \text{Score}_{\text{Item-CF}}(j | C) + 0.3 \times \text{Score}_{\text{Content}}(j | C) + \text{Boost}_{\text{FP-Growth}}(j | C)$$
+$$\text{Score}(j) = 1.5 \times \text{Score}_{\text{Item-CF}}(j | C) + 0.8 \times \text{Score}_{\text{Content}}(j | C) + \text{Boost}_{\text{FP-Growth}}(j | C)$$
 
 Trong đó:
 - $\text{Score}_{\text{Item-CF}}(j | C) = \frac{1}{|C|} \sum_{c \in C} \mathbf{S}_{\text{Item}}[c, j]$
 - $\text{Score}_{\text{Content}}(j | C) = \vec{v}_{\text{tfidf}}(j) \cdot \left(\frac{1}{|C|} \sum_{c \in C} \vec{v}_{\text{tfidf}}(c)\right)$
-- $\text{Boost}_{\text{FP-Growth}}(j | C)$: Nếu có luật $c \rightarrow j$ trong giỏ, cộng thưởng trực tiếp theo Confidence và Lift của luật đó.
+- $\text{Boost}_{\text{FP-Growth}}(j | C) = \sum_{c \rightarrow j} \left(\text{Conf}(c \rightarrow j) + \min\left(0.5, \frac{\text{Lift}(c \rightarrow j)}{50}\right)\right)$ với mọi luật $c \rightarrow j$ có $c$ nằm trong giỏ.
+- Chỉ cộng điểm Content khi độ tương đồng > 0,05; điểm cuối cùng được chia cho điểm lớn nhất để hiển thị % phù hợp. Nếu không đủ K món, bổ sung bằng Popularity.
 - Tự động loại trừ tất cả các sản phẩm đã nằm trong giỏ hàng ($j \notin C$).
 
 ### 5.6. Lời khuyên marketing cho từng khách hàng
@@ -274,42 +275,45 @@ Nhờ tầng 2, hai khách cùng nhóm vẫn nhận lời khuyên khác nhau. V�
 
 ### 6.2. So sánh 6 mô hình gợi ý sản phẩm (Top 10 trên tập Test)
 
-Đánh giá trên 10.000 khách hàng lấy mẫu ngẫu nhiên (tổng cộng 41.286 cặp giao dịch thực tế trong 28 ngày test):
+Đánh giá trên 10.000 khách hàng lấy mẫu ngẫu nhiên (tổng cộng 41.738 cặp giao dịch thực tế trong 28 ngày test):
 
 | Mô hình | Precision@10 | Recall@10 | MAP@10 | NDCG@10 | Coverage@10 |
 |---|---|---|---|---|---|
-| Popularity | 0,39% | 1,04% | 0,34% | 0,73% | 0,10% |
-| Cluster Popularity | 0,38% | 0,95% | 0,34% | 0,71% | 0,15% |
-| Item-CF | 0,47% | 1,57% | 0,64% | 1,10% | **99,91%** |
-| ALS | **0,62%** | **1,92%** | 0,80% | 1,40% | 30,52% |
-| Content-Based | 0,30% | 1,03% | 0,44% | 0,72% | 89,01% |
-| **Hybrid (Đề xuất)** | **0,62%** | 1,89% | **0,86%** | **1,46%** | 48,90% |
+| Popularity | 0,40% | 1,05% | 0,34% | 0,72% | 0,10% |
+| Cluster Popularity | 0,41% | 1,01% | 0,34% | 0,72% | 0,14% |
+| Item-CF | 0,47% | 1,66% | 0,74% | 1,20% | **99,93%** |
+| ALS | 0,58% | 1,83% | 0,82% | 1,39% | 30,71% |
+| Content-Based | 0,31% | 1,08% | 0,51% | 0,80% | 88,51% |
+| **Hybrid (Đề xuất)** | **0,64%** | **1,98%** | **0,86%** | **1,48%** | 49,13% |
 
 *In đậm: Kết quả cao nhất ở từng cột.*
 
 **Nhận xét:**
-- **Popularity & Cluster Popularity** có độ bao phủ danh mục rất hẹp (Coverage chỉ ~0,10% – 0,15%), gần như khách nào cũng nhận danh sách giống nhau.
-- **ALS** đạt Precision và Recall xuất sắc nhờ khả năng học biểu diễn ẩn của khách hàng và sản phẩm từ ma trận tương tác lớn.
-- **Item-CF** có độ bao phủ danh mục gần như tuyệt đối (**99,91%**), giúp giới thiệu được các sản phẩm ngách trong phần "đuôi dài".
-- **Hybrid** đạt hiệu năng tổng thể tốt nhất: ngang ngửa ALS về độ chính xác, nhưng dẫn đầu về **MAP@10 (0,86%)** và **NDCG@10 (1,46%)** (xếp món đúng lên các vị trí đầu tiên tốt nhất), đồng thời nâng độ bao phủ danh mục lên **48,90%** (cao gấp 1,6 lần so với ALS đơn lẻ).
+- **Popularity & Cluster Popularity** có độ bao phủ danh mục rất hẹp (Coverage chỉ ~0,10% – 0,14%), gần như khách nào cũng nhận danh sách giống nhau. Cluster Popularity gần như bằng Popularity (NDCG@10 cùng 0,72%) vì cụm RFM mô tả *mức độ* mua sắm chứ không mô tả *gu* thời trang.
+- **ALS** là mô hình đơn lẻ chính xác nhất (Precision@10 0,58%, Recall@10 1,83%) nhờ học biểu diễn ẩn của khách hàng và sản phẩm, nhưng chỉ bao phủ 30,7% danh mục.
+- **Item-CF** có độ bao phủ danh mục gần như tuyệt đối (**99,93%**), giúp giới thiệu được các sản phẩm ngách trong phần "đuôi dài".
+- **Hybrid** tốt nhất ở **cả bốn độ đo chính xác** (Precision@10 0,64%, Recall@10 1,98%, MAP@10 0,86%, NDCG@10 1,48%), cao hơn baseline Popularity khoảng 1,6–2,5 lần, đồng thời bao phủ **49,13%** danh mục (gấp khoảng 1,6 lần ALS).
+- Giá trị tuyệt đối thấp là đặc trưng của bài toán: mỗi khách chỉ mua trung bình khoảng 4 món trong 28 ngày, trong khi phải chọn 10 món từ 10.000 ứng viên (xác suất trúng ngẫu nhiên ~0,04%).
 
 ### 6.3. Kết quả khai phá luật kết hợp (FP-Growth)
 
-Thuật toán khai phá được **261 luật kết hợp** có ý nghĩa thực tế cao từ hơn 200.000 giỏ hàng:
-- **Độ tăng (Lift) cao nhất:** **1.372,8x**
-- **Độ tăng (Lift) trung bình:** **433,4x**
-- **Độ tin cậy (Confidence) trung bình:** **53,5%**
-- **Số sản phẩm có luật liên kết:** **235 sản phẩm**
+Thuật toán khai phá được **247 luật kết hợp** từ 200.000 giỏ hàng:
+- **Độ tăng (Lift) cao nhất:** **1.310,0x**
+- **Độ tăng (Lift) trung bình:** **418,3x**
+- **Độ tin cậy (Confidence) trung bình:** **53,6%**
+- **Số sản phẩm có luật liên kết:** **223 sản phẩm**
+- Khoảng ba phần tư số luật (187/247) bắt đầu từ áo bikini hoặc quần bơi.
 
 Một số luật tiêu biểu khai phá được:
 
 | Sản phẩm A (Antecedent) | Sản phẩm B (Consequent) | Phân loại | Support | Confidence | Lift | Ý nghĩa kinh doanh |
 |---|---|---|---|---|---|---|
-| *tropic like its hot top* | *tropic like its hot brief* | Bikini top $\rightarrow$ bottom | 0,052% | **84,4%** | **1.372,8x** | Bộ đồ bơi đồng bộ |
-| *timeless tanga* | *timeless high apex tri top* | Swim bottom $\rightarrow$ top | 0,064% | **95,0%** | **1.345,0x** | Bộ đồ bơi cơ bản |
-| *timeless cheeky brief* | *push it push bra* | Brief $\rightarrow$ Bra | 0,067% | **84,7%** | **1.077,3x** | Bộ đồ lót đồng màu |
-| *jennifer trouser* | *bradley trousers* | Trousers $\rightarrow$ Trousers | 0,071% | **61,2%** | **45,3x** | Mua kèm quần công sở khác màu |
-| *lucy blouse* | *victorville hw pull-on trs* | Blouse $\rightarrow$ Trousers | 0,058% | **58,6%** | **38,2x** | Set đồ công sở nữ |
+| *tropic like its hot top* | *tropic like its hot brief* | Bikini top $\rightarrow$ Swimwear bottom | 0,055% | **84,5%** | **1.310,0x** | Bộ đồ bơi đồng bộ (lift cao nhất) |
+| *timeless high apex tri top* | *timeless tanga* | Bikini top $\rightarrow$ Swimwear bottom | 0,069% | **92,0%** | **1.243,2x** | Bộ đồ bơi cơ bản |
+| *push it push bra* | *timeless cheeky brief* | Bikini top $\rightarrow$ Swimwear bottom | 0,059% | **81,9%** | **1.205,1x** | Bộ đồ bơi phối |
+| *simple as that triangle top* | *simple as that cheeky tanga* | Bikini top $\rightarrow$ Swimwear bottom | **0,243%** | 71,6% | 236,6x | Luật có support cao nhất |
+| *hayes slim trouser* | *mariette blazer* | Trousers $\rightarrow$ Blazer | 0,096% | 57,4% | 310,0x | Bộ đồ công sở |
+| *tilda tank* | *tilda tank* (màu khác) | Vest top $\rightarrow$ Vest top | 0,128% | 36,2% | 49,0x | Mua cùng một mẫu nhiều màu |
 
 ---
 
@@ -317,7 +321,8 @@ Một số luật tiêu biểu khai phá được:
 
 - Dữ liệu giá đã được chuẩn hóa bởi H&M, do đó Monetary phản ánh mức chi tiêu tương đối, không phải doanh thu tiền tệ tuyệt đối.
 - Thiếu mã hóa đơn giao dịch chính thức; việc gom đơn theo cặp `(khách, ngày)` có thể gộp nhiều lần thanh toán trong cùng một ngày thành một đơn.
-- Giới hạn mô hình gợi ý ở 10.000 sản phẩm phổ biến và 50.000 khách để đảm bảo chạy mượt trên laptop cá nhân (16 GB RAM).
+- Giới hạn mô hình gợi ý ở 10.000 sản phẩm phổ biến và 50.000 khách để đảm bảo chạy mượt trên laptop cá nhân (16 GB RAM); khách ngoài mẫu nhận gợi ý theo Popularity (giao diện có thông báo rõ).
+- Trọng số Hybrid (0,5 / 0,2 / 0,3) được đặt thủ công và chỉ đánh giá trên một lần chia dữ liệu theo thời gian.
 - Chỉ lưu ảnh cho top 15.000 sản phẩm bán chạy nhất (14.978 ảnh, chiếm 84,3% tổng lượt mua và toàn bộ 10.000 sản phẩm mà mô hình gợi ý); các sản phẩm còn lại dùng ảnh placeholder.
 - Biến đổi `log1p` áp dụng cho cả 3 chỉ số RFM, trong khi Recency vốn có phân bố tương đối đồng đều.
 
@@ -330,7 +335,7 @@ Bảng theo dõi tiến độ các hạng mục phát triển của đồ án:
 | # | Tính năng | Trạng thái | Chi tiết triển khai |
 |---|---|---|---|
 | 1 | **Giải thích gợi ý (XAI)** | **Đã hoàn thành** | Tích hợp bộ máy giải thích đa tầng trong `backend/app/services.py` và hiển thị trên từng thẻ `ProductCard.jsx` với các lý do tường minh (*"Vì bạn đã mua món A"*, *"Cùng phong cách thời trang với món B"*, *"Thường mua cùng món C"*...). |
-| 2 | **Luật kết hợp (FP-Growth)** | **Đã hoàn thành** | Xây dựng module `backend/algorithms/association.py` khai phá 261 luật kết hợp bằng thuật toán FP-Growth (`mlxtend`), cung cấp 2 API endpoints (`/association-rules`, `/products/{stockcode}/bought-together`), trang tra cứu riêng `AssociationRules.jsx` và popup `BoughtTogetherModal.jsx`. |
+| 2 | **Luật kết hợp (FP-Growth)** | **Đã hoàn thành** | Xây dựng module `backend/algorithms/association.py` khai phá 247 luật kết hợp bằng thuật toán FP-Growth (`mlxtend`), cung cấp 2 API endpoints (`/association-rules`, `/products/{stockcode}/bought-together`), trang tra cứu riêng `AssociationRules.jsx` và popup `BoughtTogetherModal.jsx`. |
 | 3 | **Giỏ hàng Demo thời gian thực** | **Đã hoàn thành** | Xây dựng trang `CartDemo.jsx` kết nối endpoint `POST /recommend/cart`, tự động cập nhật danh sách gợi ý theo từng thao tác thêm/bớt sản phẩm trong giỏ hàng (kết hợp Item-CF session vector + TF-IDF + FP-Growth boost). |
 | 4 | **Chân dung & chiến dịch tự động** | **Hoàn thành một phần** | **Đã làm:** lời khuyên marketing theo quy tắc nghiệp vụ cho từng khách trên trang hồ sơ (`CustomerAdvice.jsx`, mục 5.6). **Chưa làm:** dùng mô hình ngôn ngữ lớn (LLM) để tự sinh mô tả chân dung chi tiết và soạn nội dung email marketing. |
 | 5 | **Gợi ý theo từng phân khúc** | *Chưa thực hiện* | Huấn luyện và tinh chỉnh bộ trọng số Hybrid riêng cho từng cụm RFM (ví dụ: nhóm VIP ưu tiên độ tương đồng sản phẩm cao cấp, nhóm Mới ưu tiên sản phẩm thịnh hành). |
