@@ -46,6 +46,9 @@ export default function ClusterScatter({ points, clusterProfiles, onSelectCustom
     });
   }
 
+  // Màu theo TÊN cụm (id cụm có thể đổi sau mỗi lần huấn luyện lại K-Means)
+  const colorOf = (id) => getClusterColor(nameMap[id] ?? id);
+
   // Lọc điểm hiển thị theo cụm
   const filteredPoints = activeFilter === 'all'
     ? points
@@ -57,7 +60,7 @@ export default function ClusterScatter({ points, clusterProfiles, onSelectCustom
       const data = payload[0].payload;
       const cId = data.cluster;
       const cName = nameMap[cId] || `Cụm ${cId}`;
-      const color = CLUSTER_COLORS[cId] || '#94a3b8';
+      const color = colorOf(cId);
 
       return (
         <div
@@ -122,7 +125,7 @@ export default function ClusterScatter({ points, clusterProfiles, onSelectCustom
           </button>
           {clusterProfiles && clusterProfiles.map((c) => {
             const isActive = activeFilter === c.id;
-            const color = CLUSTER_COLORS[c.id] || '#94a3b8';
+            const color = colorOf(c.id);
             return (
               <button
                 key={c.id}
@@ -177,7 +180,7 @@ export default function ClusterScatter({ points, clusterProfiles, onSelectCustom
               onClick={(e) => onSelectCustomer && onSelectCustomer(e.customer_id)}
             >
               {filteredPoints.map((entry, index) => {
-                const color = CLUSTER_COLORS[entry.cluster] || '#94a3b8';
+                const color = colorOf(entry.cluster);
                 return (
                   <Cell
                     key={`cell-${index}`}

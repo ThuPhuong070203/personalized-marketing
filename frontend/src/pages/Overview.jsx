@@ -152,7 +152,7 @@ export default function Overview() {
 
         <div className="cluster-card-grid">
           {clusters.map((c) => {
-            const color = CLUSTER_COLORS[c.id] || '#94a3b8';
+            const color = getClusterColor(c.name);
             return (
               <div
                 key={c.id}
